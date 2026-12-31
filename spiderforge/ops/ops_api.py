@@ -84,7 +84,11 @@ async def api_readme(response: Response, meta: int = 0, doc: str = 'readme') -> 
     """`doc=detail` 读技术细节 DETAIL.md，默认读使用说明 README.md；`meta=1` 只返回修改时间。"""
     doc_name = 'detail' if doc == 'detail' else 'readme'
     filename = 'DETAIL.md' if doc_name == 'detail' else 'README.md'
+    # 文档在仓库根（与服务本体目录 spiderforge/ 同级）；容器镜像里 COPY 到了 /Spider/ 下，
+    # 直接跑 `python spiderforge/run.py` 时则在 BASE_DIR.parent，两处都找一下
     path = BASE_DIR / filename
+    if not path.exists():
+        path = BASE_DIR.parent / filename
     if not path.exists():
         raise HTTPException(404, f'项目根目录下没有 {filename}')
     # 读到的一定是磁盘上的最新版本：页面刷新/轮询就能看到刚改的内容

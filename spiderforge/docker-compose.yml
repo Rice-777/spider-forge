@@ -3,10 +3,13 @@ services:
     # 在**本机构建**，不从仓库拉。
     # 仓库里只有环境镜像（spider_forge:v1.0），代码永远不上传。
     build:
-      context: .
+      # 上下文是仓库根（不是 spiderforge/）：为了能把根目录的 README.md / DETAIL.md
+      # 一起带进镜像，给前端「项目文档」（/api/readme）实时读盘用
+      context: ..
       dockerfile_inline: |
         FROM registry.cn-hangzhou.aliyuncs.com/rice_utils/spider_forge:v1.0
-        COPY ./ /Spider
+        COPY ./spiderforge/ /Spider
+        COPY ./README.md ./DETAIL.md /Spider/
         WORKDIR /Spider
         EXPOSE 5555
         CMD ["python", "run.py"]

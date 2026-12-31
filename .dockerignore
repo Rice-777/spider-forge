@@ -1,0 +1,13 @@
+# 构建上下文过滤（上下文 = 仓库根，spiderforge 与 spiderforge-runner 两个镜像共用）。
+# **.env / **/jobs/ 是安全项**：env 里有密钥，jobs/auth_sessions.json 是活的登录会话。
+.git
+.gitignore
+.venv
+**/.env
+**/.env.*
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/jobs/
+**/*.log
+**/*.tar

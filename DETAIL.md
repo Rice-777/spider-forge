@@ -110,20 +110,21 @@ spider-forge/
 │  ├─ run_detail_online.py  #   详情切片任务
 │  ├─ slice_dispensing.py   #   生成包含 server_ip / list / detail 的切片配置
 │  ├─ restart_spider_with_code.py  # 远程构建并重启 runner 容器（docker compose）
-│  └─ utils.py              #   子进程执行 / 代码注入 / 待处理任务查询
-│  ├─ forge_runner/         #   旧版 runner 参考脚本
-│  ├─ old/                  #   历史资料：docs / docker（含 base.Dockerfile 备份）/ forge_test / test / __forge_runner
-│  ├─ skill/SKILL.md        #   Agent 版项目速览：本质、建任务与验证、批量运行逻辑
-│  └─ spiderforge.zip       #   旧项目压缩备份
-├─ .dockerignore            # 根构建上下文过滤（runner 镜像 build 用）
-└─ (README.md 使用说明 + DETAIL.md 技术细节 都在 spiderforge/ 下)
+│  ├─ utils.py              #   子进程执行 / 代码注入 / 待处理任务查询
+│  ├─ README.md             #   批量运行器说明
+│  └─ .env.example          #   环境变量示例
+├─ README.md                # 使用说明（仓库根；GitHub 首页与前端「项目文档」读它）
+├─ DETAIL.md                # 技术细节（前端「项目文档」?doc=detail 读它）
+├─ SKILL.md                 # Agent 版项目速览：本质、建任务与验证、批量运行逻辑
+├─ .dockerignore            # 仓库根构建上下文过滤（两个镜像共用）
+└─ LICENSE
 ```
 
 ### 1.1 两个「非项目代码」目录
 
 | 目录 | 定位 | 进镜像? |
 |---|---|---|
-| `spiderforge/cs_utils/` | **工具代码**：`date_tools.py`（`validators` 的时间解析）与 `detail_tools.py`（新详情模板的 `parse_detail`）是项目依赖，别删；`auth_tools.py` / `spider_tools.py` 可选 | ✅ 随应用镜像 `COPY ./ /Spider` 进镜像 |
+| `spiderforge/cs_utils/` | **工具代码**：`date_tools.py`（`validators` 的时间解析）与 `detail_tools.py`（新详情模板的 `parse_detail`）是项目依赖，别删；`auth_tools.py` / `spider_tools.py` 可选 | ✅ 随应用镜像 `COPY ./spiderforge/ /Spider` 进镜像 |
 
 新建自己的小工具优先放 `spiderforge/cs_utils/`，而不是往项目根目录扔零散脚本。
 
@@ -1762,8 +1763,7 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-compose 会用 `dockerfile_inline` 把当前目录的代码叠到环境镜像上，产物是本地镜像
-`spiderforge:local`。首次构建 0.2 秒（层全部命中缓存）。
+compose 会用 `dockerfile_inline` 把 `spiderforge/` 的代码和仓库根的 `README.md` / `DETAIL.md` 叠到环境镜像上（build context 是仓库根），产物是本地镜像 `spiderforge:local`。
 
 **3. 验证**
 

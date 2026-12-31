@@ -1,0 +1,21 @@
+services:
+  spiderforge-runner:
+    build:
+      context: ..
+      dockerfile_inline: |
+        FROM registry.cn-hangzhou.aliyuncs.com/rice_utils/spider_forge:v1.0
+        RUN rm -rf /Spider
+        COPY ./ /Spider
+        WORKDIR /Spider
+    image: spiderforge-runner:latest
+    container_name: spiderforge-runner
+    restart: unless-stopped
+    init: true
+    environment:
+      TZ: Asia/Shanghai
+      SF_PWR_API_URL: "${SF_PWR_API_URL:-}"
+      SF_SPIDER_API_URL: "${SF_SPIDER_API_URL:-}"
+      SF_QYWX_CORPID: "${SF_QYWX_CORPID:-}"
+      SF_QYWX_CORPSECRET: "${SF_QYWX_CORPSECRET:-}"
+      SF_QYWX_AGENTID: "${SF_QYWX_AGENTID:-}"
+    command: ["python", "./spiderforge-runner/check_task_online.py", "${LIST_SLICE:-10|0,9}", "${DETAIL_SLICE:-5|0,4}"]

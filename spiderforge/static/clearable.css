@@ -1,0 +1,57 @@
+/* ==========================================================================
+   输入框「清空 ×」—— 四页共用
+   规则：所有文本 / 多行输入框默认带一个清空按钮，不用各页面单独写。
+   例外：readonly、disabled、[hidden]、[data-no-clear]（如代码编辑器）。
+   ========================================================================== */
+
+.clr-wrap {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  /* flex / min-width 由 clearable.js 逐个从原输入框复制过来，
+     这样「搜索框保持原宽度、地址框仍然撑满」都不会变 */
+}
+/* 输入框让出右侧空间给 ×，其余尺寸仍由原样式决定 */
+.clr-wrap > input,
+.clr-wrap > textarea {
+  flex: 1 1 auto;
+  width: 100%;
+  padding-right: 27px;
+}
+/* 数字框的上下箭头会和 × 打架，去掉（Firefox 本来就没有） */
+.clr-wrap > input[readonly] ~ .clr-x,
+.clr-wrap > textarea[readonly] ~ .clr-x { display: none; }
+.clr-wrap > input[type="number"] { -moz-appearance: textfield; }
+.clr-wrap > input[type="number"]::-webkit-outer-spin-button,
+.clr-wrap > input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.clr-x {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(124, 137, 160, .28);
+  color: #cfd8e6;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .14s, background .14s;
+}
+.clr-x svg { width: 9px; height: 9px; display: block; }
+/* 多行框：× 贴右上角，不跟着垂直居中 */
+.clr-wrap > textarea ~ .clr-x { top: 6px; transform: none; }
+.clr-wrap.has-val .clr-x { opacity: 1; pointer-events: auto; }
+.clr-x:hover { background: rgba(244, 115, 111, .85); color: #fff; }
+.clr-x:active { transform: translateY(-50%) scale(.92); }
+.clr-wrap > textarea ~ .clr-x:active { transform: scale(.92); }

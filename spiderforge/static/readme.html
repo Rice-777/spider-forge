@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpiderForge · 项目文档</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext y='19' font-size='18'%3E%F0%9F%93%96%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/styles.css">
+<style>
+  /* README 阅读页在公共主题上补的版式（正文渲染样式 + 布局） */
+  .readme-body { flex: 1; display: flex; min-height: 0; }
+  .toc {
+    width: 272px; flex: 0 0 272px; overflow-y: auto;
+    border-right: 1px solid var(--line-soft);
+    background: rgba(10, 13, 20, .55);
+    padding: 0 0 40px;
+  }
+  .toc-head {
+    position: sticky; top: 0; z-index: 2;
+    display: flex; align-items: center; gap: 8px;
+    padding: 11px 18px 9px; margin-bottom: 6px;
+    font-size: 12.5px; font-weight: 650; color: var(--text);
+    background: rgba(10, 13, 20, .94); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .toc-head::after {
+    content: ''; position: absolute; left: 18px; bottom: -1px; width: 34px; height: 2px;
+    background: var(--accent); border-radius: 2px;
+  }
+  .toc a {
+    display: block; padding: 4px 14px 4px 18px;
+    font-size: 12.5px; line-height: 1.5; color: var(--muted);
+    text-decoration: none; border-left: 2px solid transparent;
+    overflow-wrap: anywhere;
+  }
+  .toc a:hover { color: var(--text); background: rgba(255, 255, 255, .035); }
+  .toc a.active { color: var(--accent); border-left-color: var(--accent); background: rgba(109, 140, 255, .09); }
+  .toc a.lv1 { padding-left: 16px; margin: 4px 0 2px; font-size: 13px; font-weight: 650; color: var(--text); }
+  .toc a.lv2 { padding-left: 16px; font-weight: 600; color: var(--text-2); }
+  .toc a.lv3 { padding-left: 30px; }
+  .toc a.lv4 { padding-left: 46px; font-size: 12px; }
+  .toc-empty { padding: 12px 18px; color: var(--muted); font-size: 12px; }
+  .readme-scroll { flex: 1; min-width: 0; overflow: auto; padding: 26px 20px 80px; }
+  @media (max-width: 920px) {
+    .toc { width: 210px; flex-basis: 210px; }
+    .readme { padding: 26px 24px 52px; }
+  }
+  @media (max-width: 680px) {
+    .toc { display: none; }
+  }
+  .readme {
+    max-width: 1040px; margin: 0 auto; padding: 34px 46px 64px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    color: var(--text-2); font-size: 14.5px; line-height: 1.78;
+    overflow-wrap: break-word;
+  }
+  .readme h1, .readme h2, .readme h3, .readme h4, .readme h5, .readme h6 {
+    color: var(--text); font-weight: 650; line-height: 1.4; scroll-margin-top: 16px;
+  }
+  .readme h1 { font-size: 26px; margin: 0 0 20px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+  .readme h2 { font-size: 21px; margin: 38px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line-soft); }
+  .readme h3 { font-size: 17px; margin: 28px 0 10px; }
+  .readme h4 { font-size: 15px; margin: 20px 0 8px; }
+  .readme p { margin: 10px 0; }
+  .readme strong { color: var(--text); font-weight: 650; }
+  .readme a { color: var(--accent); text-decoration: none; }
+  .readme a:hover { text-decoration: underline; }
+  .readme code {
+    font-family: var(--mono); font-size: 12.5px; color: var(--accent-2);
+    background: #0a0e15; border: 1px solid var(--line-soft); border-radius: 5px;
+    padding: 1px 5px; margin: 0 1px;
+  }
+  .readme pre {
+    margin: 14px 0; padding: 14px 16px; overflow-x: auto;
+    background: #0a0e15; border: 1px solid var(--line); border-radius: 10px;
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.6;
+  }
+  .readme pre code {
+    background: none; border: none; padding: 0; margin: 0;
+    color: var(--text-2); font-size: inherit; white-space: pre;
+  }
+  .readme blockquote {
+    margin: 14px 0; padding: 8px 16px; border-left: 3px solid var(--accent);
+    background: var(--panel-2); border-radius: 0 8px 8px 0; color: var(--muted);
+  }
+  .readme blockquote p { margin: 4px 0; }
+  .readme hr { border: none; border-top: 1px solid var(--line); margin: 26px 0; }
+  .readme ul, .readme ol { margin: 10px 0; padding-left: 1.7em; }
+  .readme li { margin: 4px 0; }
+  .readme li > ul, .readme li > ol { margin: 4px 0; }
+  .readme .md-table { margin: 14px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+  .readme table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .readme th {
+    background: var(--panel-2); color: var(--text); font-weight: 600;
+    text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  .readme td { padding: 8px 12px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  .readme tbody tr:last-child td { border-bottom: none; }
+  .readme tbody tr:hover td { background: var(--panel-2); }
+  .readme .md-err { color: var(--danger); white-space: pre-wrap; }
+  .doc-meta { font-size: 11.5px; color: var(--muted); font-family: var(--mono); }
+  .btn.doc-tab.active { color: var(--accent); border-color: rgba(109, 140, 255, .55); background: rgba(109, 140, 255, .10); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5v-16Z"/>
+          <path d="M8 7h8"/><path d="M8 11h6"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>项目文档 <span class="kind-chip" id="docKind">README</span></h1>
+        <p id="docSub">实时读取项目根目录 README.md · 改完自动刷新</p>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <span class="doc-meta" id="docMeta">加载中…</span>
+      <button class="btn ghost" id="btnRefresh" title="重新从磁盘读取 README.md">刷新</button>
+      <a class="btn ghost doc-tab" id="navReadme" href="/readme" title="使用说明 README.md" style="text-decoration:none">使用说明</a>
+      <a class="btn ghost doc-tab" id="navDetail" href="/readme?doc=detail" title="技术细节 DETAIL.md" style="text-decoration:none">技术细节</a>
+      <a class="btn ghost" href="/" title="返回工作台" style="text-decoration:none">工作台</a>
+      <a class="btn ghost" href="/docs" target="_blank" rel="noopener" title="FastAPI 自动生成的接口文档" style="text-decoration:none">接口文档</a>
+    </div>
+  </header>
+
+  <div class="readme-body">
+    <aside class="toc" id="toc" aria-label="文档大纲">
+      <div class="toc-head">大纲</div>
+      <div class="toc-empty">加载中…</div>
+    </aside>
+    <main class="readme-scroll" id="readmeScroll">
+      <article class="readme" id="md"><p>正在加载 README…</p></article>
+    </main>
+  </div>
+</div>
+
+<script src="/static/auth.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  const $ = (s) => document.querySelector(s);
+  const mdBox = $('#md');
+  const metaEl = $('#docMeta');
+  const btnRefresh = $('#btnRefresh');
+  const tocEl = $('#toc');
+  const scrollEl = $('#readmeScroll');
+
+  // ---------- 文档切换：?doc=detail → DETAIL.md（技术细节），默认 README.md（使用说明） ----------
+  const isDetail = new URLSearchParams(location.search).get('doc') === 'detail';
+  const docParam = isDetail ? 'detail' : 'readme';
+  const docFile = isDetail ? 'DETAIL.md' : 'README.md';
+  document.title = `SpiderForge · ${isDetail ? '技术细节' : '使用说明'}`;
+  $('#docKind').textContent = isDetail ? 'DETAIL' : 'README';
+  $('#docSub').textContent = `实时读取项目根目录 ${docFile} · 改完自动刷新`;
+  $('#btnRefresh').title = `重新从磁盘读取 ${docFile}`;
+  $(isDetail ? '#navDetail' : '#navReadme').classList.add('active');
+  $('#md').innerHTML = `<p>正在加载 ${docFile}…</p>`;
+
+  // ---------- 轻量 Markdown 渲染（只覆盖 README 用到的语法） ----------
+  // 自己写而不是引外部库：项目要离线可用，README 只用到标题 / 代码块 / 表格 /
+  // 引用 / 列表 / 分隔线 / 行内代码与加粗，手写一份够用且没有供应链依赖。
+  const CJK = /[\u3000-\u303f\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]/;
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function escAttr(s) {
+    return esc(s).replace(/"/g, '&quot;');
+  }
+  // 中文按行硬换行拼接时不加空格（加了会变成"字 字"），英文行之间仍用空格
+  function joinCJK(a, b) {
+    if (!a) return b;
+    if (!b) return a;
+    return a + (CJK.test(a.slice(-1)) && CJK.test(b.charAt(0)) ? '' : ' ') + b;
+  }
+  function joinLines(parts) {
+    return parts.reduce((acc, p) => joinCJK(acc, p), '');
+  }
+
+  function inline(text) {
+    const codes = [];
+    let s = String(text).replace(/`([^`\n]+)`/g, (m, c) => {
+      codes.push(c);
+      return '\u0001' + (codes.length - 1) + '\u0001';
+    });
+    s = esc(s);
+    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,
+      (m, t, u) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`);
+    s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
+    s = s.replace(/\u0001(\d+)\u0001/g, (m, i) => '<code>' + esc(codes[+i]) + '</code>');
+    return s;
+  }
+
+  // 表格行切分：不切行内代码里的 |，支持 \| 转义
+  function splitRow(line) {
+    let s = line.trim();
+    if (s.startsWith('|')) s = s.slice(1);
+    if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1);
+    const cells = [];
+    let cur = '', inCode = false;
+    for (let k = 0; k < s.length; k++) {
+      const ch = s[k];
+      if (ch === '\\' && s[k + 1] === '|') { cur += '|'; k++; continue; }
+      if (ch === '`') { inCode = !inCode; cur += ch; continue; }
+      if (ch === '|' && !inCode) { cells.push(cur.trim()); cur = ''; continue; }
+      cur += ch;
+    }
+    cells.push(cur.trim());
+    return cells;
+  }
+
+  const LIST_RE = /^(\s*)([-*+]|\d+\.)\s+(.*)$/;
+  const HR_RE = /^\s*([-*_])(\s*\1){2,}\s*$/;
+
+  function isListLine(l) { return LIST_RE.test(l); }
+  function isBlockStart(l, next) {
+    const t = l.trim();
+    return /^#{1,6}\s/.test(t) || /^```/.test(t) || /^>/.test(t) ||
+      isListLine(l) || HR_RE.test(t) ||
+      (t.startsWith('|') && !!next && /^\s*\|?[\s:|-]+\|?\s*$/.test(next) && next.includes('-'));
+  }
+
+  // 列表：按缩进建嵌套结构（README 里有 2 空格缩进的二级列表）
+  function parseList(lines, start) {
+    const root = { children: [] };
+    const stack = [];
+    let i = start, curItem = null;
+
+    while (i < lines.length) {
+      const l = lines[i];
+      if (!l.trim()) {
+        let j = i + 1;
+        while (j < lines.length && !lines[j].trim()) j++;
+        if (j < lines.length && isListLine(lines[j])) { i = j; continue; }
+        break;
+      }
+      const m = l.match(LIST_RE);
+      if (m) {
+        const indent = m[1].replace(/\t/g, '  ').length;
+        const ordered = /\d/.test(m[2]);
+        while (stack.length && stack[stack.length - 1].indent > indent) stack.pop();
+        if (!stack.length || stack[stack.length - 1].indent < indent ||
+            stack[stack.length - 1].ordered !== ordered) {
+          const node = { indent, ordered, items: [] };
+          if (stack.length && stack[stack.length - 1].indent < indent) {
+            const parentItem = stack[stack.length - 1].items[stack[stack.length - 1].items.length - 1];
+            if (parentItem) parentItem.children.push(node);
+            else stack[stack.length - 1].items.push({ lines: [], children: [node] });
+          } else {
+            root.children.push(node);
+          }
+          stack.push(node);
+        }
+        const item = { lines: [m[3]], children: [] };
+        stack[stack.length - 1].items.push(item);
+        curItem = item;
+        i++;
+        continue;
+      }
+      if (curItem && /^\s+/.test(l)) {     // 缩进的续行归到上一条
+        curItem.lines.push(l.trim());
+        i++;
+        continue;
+      }
+      break;
+    }
+
+    function renderNode(node) {
+      const tag = node.ordered ? 'ol' : 'ul';
+      let h = `<${tag}>`;
+      for (const it of node.items) {
+        h += '<li>' + inline(joinLines(it.lines));
+        for (const ch of it.children) h += renderNode(ch);
+        h += '</li>';
+      }
+      return h + `</${tag}>`;
+    }
+
+    let html = '';
+    for (const n of root.children) html += renderNode(n);
+    return { html, next: i };
+  }
+
+  function renderMarkdown(md) {
+    const lines = String(md).replace(/\r\n?/g, '\n').split('\n');
+    let i = 0, html = '', hid = 0;
+
+    while (i < lines.length) {
+      const l = lines[i];
+      if (!l.trim()) { i++; continue; }
+
+      // 围栏代码块
+      const fence = l.match(/^\s*```(.*)$/);
+      if (fence) {
+        const lang = fence[1].trim();
+        const buf = [];
+        i++;
+        while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) { buf.push(lines[i]); i++; }
+        if (i < lines.length) i++;
+        html += `<pre${lang ? ` data-lang="${escAttr(lang)}"` : ''}><code>${esc(buf.join('\n'))}</code></pre>`;
+        continue;
+      }
+
+      // 标题
+      const hm = l.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/);
+      if (hm) {
+        const lv = Math.min(hm[1].length, 4);   // README 只用 h1-h4
+        html += `<h${lv} id="h-${++hid}">${inline(hm[2])}</h${lv}>`;
+        i++;
+        continue;
+      }
+
+      // 分隔线
+      if (HR_RE.test(l)) { html += '<hr>'; i++; continue; }
+
+      // 表格
+      const nextLine = lines[i + 1];
+      if (l.trim().startsWith('|') && nextLine &&
+          /^\s*\|?[\s:|-]+\|?\s*$/.test(nextLine) && nextLine.includes('-')) {
+        const head = splitRow(l);
+        const sep = splitRow(nextLine);
+        const aligns = sep.map((c) => {
+          const left = c.startsWith(':'), right = c.endsWith(':');
+          return left && right ? 'center' : right ? 'right' : left ? 'left' : '';
+        });
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].trim().startsWith('|')) { rows.push(splitRow(lines[i])); i++; }
+        const cell = (tag, c, k) => `<${tag}${aligns[k] ? ` style="text-align:${aligns[k]}"` : ''}>${inline(c)}</${tag}>`;
+        html += '<div class="md-table"><table><thead><tr>' +
+          head.map((c, k) => cell('th', c, k)).join('') + '</tr></thead><tbody>' +
+          rows.map((r) => '<tr>' + r.map((c, k) => cell('td', c, k)).join('') + '</tr>').join('') +
+          '</tbody></table></div>';
+        continue;
+      }
+
+      // 引用块（README 里都是连续的文字行）
+      if (/^\s*>/.test(l)) {
+        const buf = [];
+        while (i < lines.length && /^\s*>/.test(lines[i])) {
+          buf.push(lines[i].replace(/^\s*>\s?/, ''));
+          i++;
+        }
+        html += `<blockquote><p>${inline(joinLines(buf.filter((x) => x.trim())))}</p></blockquote>`;
+        continue;
+      }
+
+      // 列表
+      if (isListLine(l)) {
+        const res = parseList(lines, i);
+        html += res.html;
+        i = res.next;
+        continue;
+      }
+
+      // 段落：连续非块起始行
+      const parts = [];
+      while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i], lines[i + 1])) {
+        parts.push(lines[i].trim());
+        i++;
+      }
+      html += `<p>${inline(joinLines(parts))}</p>`;
+    }
+    return html;
+  }
+
+  // ---------- 左侧大纲（标题来自渲染出的 h1-h4） ----------
+  let headEls = [];
+
+  function setActive(id) {
+    tocEl.querySelectorAll('a[data-target]').forEach((a) => {
+      a.classList.toggle('active', a.dataset.target === id);
+    });
+  }
+
+  function buildToc() {
+    headEls = Array.from(mdBox.querySelectorAll('h1, h2, h3, h4'));
+    tocEl.querySelectorAll('a, .toc-empty').forEach((n) => n.remove());
+    if (!headEls.length) {
+      const empty = document.createElement('div');
+      empty.className = 'toc-empty';
+      empty.textContent = '（没有标题）';
+      tocEl.appendChild(empty);
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    headEls.forEach((h) => {
+      const a = document.createElement('a');
+      const lv = Math.min(parseInt(h.tagName.slice(1), 10) || 1, 4);
+      a.href = '#' + h.id;
+      a.className = 'lv' + lv;
+      a.dataset.target = h.id;
+      a.textContent = h.textContent.trim();
+      a.title = a.textContent;
+      frag.appendChild(a);
+    });
+    tocEl.appendChild(frag);
+    updateActiveByScroll();
+  }
+
+  // 滚动时高亮当前所处章节（阈值 80px，让刚滚到顶的标题立刻亮）
+  let scrollTick = false;
+  function updateActiveByScroll() {
+    if (!headEls.length) return;
+    const limit = scrollEl.getBoundingClientRect().top + 80;
+    let cur = headEls[0].id;
+    for (const h of headEls) {
+      if (h.getBoundingClientRect().top <= limit) cur = h.id;
+      else break;
+    }
+    setActive(cur);
+    const active = tocEl.querySelector('a.active');
+    if (active) {
+      const ar = active.getBoundingClientRect();
+      const tr = tocEl.getBoundingClientRect();
+      if (ar.top < tr.top + 44 || ar.bottom > tr.bottom - 6) {
+        active.scrollIntoView({ block: 'nearest' });
+      }
+    }
+  }
+  scrollEl.addEventListener('scroll', () => {
+    if (scrollTick) return;
+    scrollTick = true;
+    requestAnimationFrame(() => {
+      scrollTick = false;
+      updateActiveByScroll();
+    });
+  });
+  tocEl.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-target]');
+    if (!a) return;
+    e.preventDefault();
+    const h = document.getElementById(a.dataset.target);
+    if (!h) return;
+    h.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setActive(a.dataset.target);
+    history.replaceState(null, '', '#' + a.dataset.target);
+  });
+
+  // ---------- 拉取与自动刷新 ----------
+  let currentMtime = null;
+  let loading = false;
+
+  async function loadDoc(force) {
+    if (loading) return;
+    loading = true;
+    if (force) btnRefresh.disabled = true;
+    try {
+      const res = await fetch(`/api/readme?doc=${docParam}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      currentMtime = data.mtime;
+      mdBox.innerHTML = renderMarkdown(data.text);
+      buildToc();
+      const kb = data.size ? ` · ${(data.size / 1024).toFixed(1)} KB` : '';
+      metaEl.textContent = '更新于 ' + (data.mtime_text || '-') + kb;
+      metaEl.title = `${docFile} 的磁盘修改时间；改完文件后页面会自动刷新`;
+    } catch (e) {
+      mdBox.innerHTML = `<p class="md-err">读取 ${docFile} 失败：${esc(e.message || e)}</p>`;
+      metaEl.textContent = '读取失败';
+    } finally {
+      loading = false;
+      if (force) btnRefresh.disabled = false;
+    }
+  }
+
+  async function pollMeta() {
+    if (loading || document.hidden) return;
+    try {
+      const res = await fetch(`/api/readme?doc=${docParam}&meta=1`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (currentMtime !== null && data.mtime !== currentMtime) loadDoc(false);
+    } catch (_) { /* 服务暂时不可达：等下一轮 */ }
+  }
+
+  btnRefresh.addEventListener('click', () => loadDoc(true));
+  loadDoc(true);
+  setInterval(pollMeta, 5000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pollMeta(); });
+})();
+</script>
+</body>
+</html>

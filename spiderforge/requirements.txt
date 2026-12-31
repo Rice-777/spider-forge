@@ -1,0 +1,46 @@
+# SpiderForge 依赖清单
+#
+# 环境要求：Python 3.13（本地 venv 3.13.7，容器用 python:3.13-slim）
+#   代码用了 `str | None`、f-string 内嵌引号等
+#
+# 版本策略：**全部钉死**。下面每个版本都是 2026-12-09 在本机 venv 上跑通过的。
+#   为什么钉死：容器镜像构建时如果拉到新版本，行为和本地会差一个版本，
+#   而「本地能跑、镜像里报错」是最难查的一类问题。要升级就改这里，改完跑一遍回归。
+#
+# 安装（虚拟环境在工作区根目录，不在项目里）：
+#   cd your-workspace
+#   .venv\Scripts\python.exe -m pip install -r spiderforge/requirements.txt
+# 国内镜像：-i https://mirrors.aliyun.com/pypi/simple/
+
+# ── 服务本体：FastAPI + SSE 流式响应
+fastapi==0.162.5
+uvicorn[standard]==0.54.0
+pydantic==2.14.3
+
+# ── 存储：ES 客户端（必须和服务端 8.x 对齐，9.x 客户端连 8.x 集群不稳）
+elasticsearch==8.19.3
+
+# ── 采集内核 forge_core（子进程执行生成的脚本时用，全部延迟导入）
+# 三个引擎：requests / curl_cffi / httpx。页面上三张卡片都能点，
+# 所以三个都装上，否则选到没装的那个会在运行时抛 ModuleNotFoundError。
+requests==2.34.2
+curl_cffi==0.17.0
+httpx==0.28.1
+lxml==6.1.3
+
+# 可选：CONFIG["fake_useragent"] 打开时随机换 UA。
+# 没装不会中断采集 —— fetchers.random_useragent() 会退回默认 UA 并打印一句提示。
+fake-useragent==2.2.0
+
+# ── 入库注入：exec/exec_compose_cst.py 用它改语法树（不是拼字符串）
+# 版本必须钉死：exec/vendor/cst_composer.py 里的 HEAD_KEEP 是按 1.9 的字段名
+# 手写的白名单，升小版本可能改名（import 时 _check_head_keep() 会直接炸）。
+libcst==1.9.0
+
+# 说明：
+# 1. urllib3 由 elasticsearch / requests 带入（store_utils 里只用来关 SSL 警告），
+#    starlette 由 fastapi 带入 —— 都不单独声明。
+# 2. uvicorn[standard] 的附赠依赖（httptools / watchfiles / websockets /
+#    python-dotenv / PyYAML）不在这里钉，跟着 uvicorn 走。
+# 3. **Windows 上 uvicorn[standard] 不装 uvloop**（uvloop 只支持 POSIX），
+#    Linux 容器里会自动装上。只影响性能，不影响行为。

@@ -1,0 +1,67 @@
+services:
+  spiderforge:
+    # 在**本机构建**，不从仓库拉。
+    # 仓库里只有环境镜像（spider_forge:v1.0），代码永远不上传。
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM registry.cn-hangzhou.aliyuncs.com/rice_utils/spider_forge:v1.0
+        COPY ./ /Spider
+        WORKDIR /Spider
+        EXPOSE 5555
+        CMD ["python", "run.py"]
+    image: spiderforge:local
+    container_name: spiderforge
+    restart: unless-stopped
+
+    # tini 当 PID 1：回收采集子进程留下的僵尸。
+    # 不设的话 PID 1 是 python，孤儿进程没人 wait，会堆成僵尸。
+    init: true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    ports:
+      - "${SF_PUBLISH_PORT:-5555}:5555"
+
+    environment:
+      TZ: Asia/Shanghai
+      SF_PWR_API_URL: "${SF_PWR_API_URL:-}"
+      SF_SPIDER_API_URL: "${SF_SPIDER_API_URL:-}"
+      # 密钥必须从 .env 注入，不要留在镜像里（镜像层删不掉）
+      SF_AUTH_KEY: "${SF_AUTH_KEY:?请先创建 .env 并设置 SF_AUTH_KEY}"
+      PLATFORM_ES_URL: "${PLATFORM_ES_URL:-https://host.docker.internal:9200}"
+      PLATFORM_ES_KEY: "${PLATFORM_ES_KEY:?请先创建 .env 并设置 PLATFORM_ES_KEY}"
+
+      # 部署在 HTTPS 后面（Cloudflare Tunnel / nginx + 证书）时改成 1
+      SF_COOKIE_SECURE: "${SF_COOKIE_SECURE:-0}"
+      # 在 cloudflared / nginx 后面时改成 1，否则所有访客都是同一个 IP，
+      # 登录限速会退化成「全局限速」——一个人连错 5 次能把所有人锁在门外
+      SF_TRUST_PROXY: "${SF_TRUST_PROXY:-0}"
+      # 只有来自这些网段的请求才采信转发头。cloudflared 跑在另一个容器里时
+      # 要把 docker 网段加进来（172.16.0.0/12 覆盖默认 bridge 网段）
+      SF_TRUST_PROXY_FROM: "${SF_TRUST_PROXY_FROM:-127.0.0.1/32,::1/128}"
+      # 容器里默认关（Linux）；要开就设 1
+      SF_HEALTH_POLL: "${SF_HEALTH_POLL:-0}"
+
+    volumes:
+      # 会话表落在这里。必须持久化，否则每次重启全员掉线。
+      # 用 named volume 而不是绑宿主目录：Windows 上绑 NTFS 会有属主/权限问题。
+      - spiderforge_jobs:/Spider/jobs
+
+    healthcheck:
+      # 不用 curl（基础镜像里有，但少一层依赖）：python 直接打 /api/meta，会顺带验 ES
+      test: ["CMD", "python", "-c", "import os,sys,urllib.request as u; r=u.Request('http://127.0.0.1:5555/api/meta',headers={'X-Auth-Key':os.environ['SF_AUTH_KEY']}); sys.exit(0 if u.urlopen(r,timeout=5).status==200 else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+    security_opt:
+      - no-new-privileges:true
+    # 注意：不要加
+    #   -v /var/run/docker.sock:...   （等于把宿主 root 送出去）
+    #   privileged: true              （等于关掉所有隔离）
+    #   -v /path/to/your/workspace:/Spider       （容器能改你磁盘上的任何东西）
+
+volumes:
+  spiderforge_jobs:

@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpiderForge · 请求授权</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext y='19' font-size='18'%3E%F0%9F%94%91%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/styles.css">
+<link rel="stylesheet" href="/static/vendor/codemirror/codemirror.min.css">
+<style>
+  :root {
+    --code-bg: #0c1017;
+    --code-text: #c2ccdd;
+    --gutter-bg: #0b0e15;
+    --gutter-fg: #414c62;
+    --cursor: #a9c0ff;
+    --sel: rgba(109, 140, 255, .22);
+    --sel-strong: rgba(109, 140, 255, .3);
+    --activeline: rgba(255, 255, 255, .028);
+  }
+  .sn-body { flex: 1; display: flex; min-height: 0; }
+  .sn-side {
+    width: 330px; flex: 0 0 330px; display: flex; flex-direction: column; min-height: 0;
+    border-right: 1px solid var(--line); background: rgba(10, 13, 20, .5);
+  }
+  .sn-side-top { padding: 12px 12px 8px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--line-soft); }
+  .sn-side-top .row { display: flex; gap: 8px; }
+  .sn-side-top .input { height: 32px; font-size: 12px; }
+  .sn-side-top .input.search { flex: 1; min-width: 0; }
+  .sn-add-btn {
+    flex: 0 0 32px; width: 32px; height: 32px; padding: 0; border-radius: 8px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(109, 140, 255, .13); color: var(--accent);
+    border: 1px solid rgba(109, 140, 255, .32); cursor: pointer; transition: .15s;
+  }
+  .sn-add-btn svg { width: 17px; height: 17px; }
+  .sn-add-btn:hover { background: rgba(109, 140, 255, .24); border-color: var(--accent); color: #cdd8ff; }
+  .sn-add-btn:active { transform: translateY(1px); }
+  .sn-list { flex: 1; overflow: auto; padding: 6px; }
+  .sn-item {
+    padding: 9px 10px; border-radius: 8px; cursor: pointer; border: 1px solid transparent;
+    margin-bottom: 4px;
+  }
+  .sn-item:hover { background: rgba(255, 255, 255, .04); }
+  .sn-item.active { background: var(--accent-soft); border-color: rgba(109, 140, 255, .35); }
+  .sn-item .t { font-size: 12.5px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sn-item .meta { display: flex; align-items: center; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+  .sn-tag { font-size: 10px; padding: 1px 6px; border-radius: 99px; color: #9fb4ff; background: rgba(109, 140, 255, .13); border: 1px solid rgba(109, 140, 255, .22); }
+  .sn-tag.off { color: #e6a09d; background: rgba(244, 115, 111, .1); border-color: rgba(244, 115, 111, .28); }
+  .sn-time { font-size: 10px; color: #57627a; font-family: var(--mono); margin-left: auto; }
+  .sn-empty { padding: 26px 14px; text-align: center; color: var(--muted); font-size: 12px; line-height: 1.7; }
+  .sn-main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+  .sn-form { padding: 12px 16px 10px; border-bottom: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 8px; flex: none; }
+  .sn-form .row { display: flex; gap: 8px; align-items: center; }
+  .sn-form .input { height: 32px; font-size: 12px; }
+  .sn-form .name { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; }
+  .sn-form .check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); padding: 0 4px; cursor: pointer; user-select: none; white-space: nowrap; }
+  .sn-form .check input { accent-color: var(--accent); }
+  .sn-editor { flex: 1; min-height: 0; position: relative; background: var(--code-bg); }
+  .sn-editor .CodeMirror {
+    position: absolute; inset: 0; height: 100%; background: transparent; color: var(--code-text);
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.68;
+  }
+  .CodeMirror-lines { padding: 10px 0 24px; }
+  .CodeMirror pre.CodeMirror-line, .CodeMirror pre.CodeMirror-line-like { padding: 0 14px; }
+  .CodeMirror-gutters { background: var(--gutter-bg); border-right: 1px solid var(--line-soft); }
+  .CodeMirror-linenumber { color: var(--gutter-fg); padding: 0 8px 0 10px; font-size: 11px; }
+  .CodeMirror-cursor { border-left: 2px solid var(--cursor); }
+  .CodeMirror-selected { background: var(--sel); }
+  .CodeMirror-focused .CodeMirror-selected { background: var(--sel-strong); }
+  .CodeMirror-activeline-background { background: var(--activeline); }
+  .CodeMirror-matchingbracket { color: #8ef0dc !important; }
+  .CodeMirror-vscrollbar::-webkit-scrollbar, .CodeMirror-hscrollbar::-webkit-scrollbar { width: 10px; height: 10px; }
+  .sn-status { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 16px; border-top: 1px solid var(--line-soft); background: rgba(17, 21, 31, .55); font-size: 11.5px; color: var(--muted); }
+  .sn-status .dirty { color: var(--warn); font-weight: 600; }
+  .sn-status .ok { color: var(--accent-2); }
+  .sn-status .spacer { flex: 1; }
+  .btn.danger { color: #ffb4b1; border-color: rgba(244, 115, 111, .35); }
+  .btn.danger:hover { background: rgba(244, 115, 111, .12); border-color: rgba(244, 115, 111, .55); }
+  .btn:disabled { opacity: .38; cursor: not-allowed; }
+  .toast {
+    position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%) translateY(10px);
+    padding: 8px 16px; border-radius: 8px; background: var(--panel-3); border: 1px solid var(--line);
+    color: var(--text); font-size: 12px; opacity: 0; pointer-events: none; transition: .22s; z-index: 99;
+    box-shadow: 0 12px 30px -14px #000;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.bad { border-color: rgba(244, 115, 111, .5); color: #ffc2bf; }
+  @media (max-width: 820px) {
+    .sn-side { width: 240px; flex-basis: 240px; }
+    .sn-form .row { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 6 3 12l5 6"/><path d="m16 6 5 6-5 6"/><path d="m13.5 4-3 16"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>请求授权库 <span class="kind-chip">AUTH</span></h1>
+        <p>登录信息 / Cookie / Token 等自定义凭据 · 存在 ES sf_auth，支持导入导出</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn ghost" id="btnImport" title="从导出的 JSON 文件导入（逐条新增）">导入 JSON</button>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+      <a class="btn ghost" id="btnExport" href="/api/auth-lib/export" download
+         title="导出全部请求授权为 JSON 文件" style="text-decoration:none">导出 JSON</a>
+      <a class="btn ghost" href="/" title="返回工作台" style="text-decoration:none">工作台</a>
+    </div>
+  </header>
+
+  <div class="sn-body">
+    <aside class="sn-side">
+      <div class="sn-side-top">
+        <div class="row">
+          <input class="input search" id="q" type="search" placeholder="搜索授权名称…" autocomplete="off">
+          <button class="sn-add-btn" id="btnNew" title="新建请求授权" aria-label="新建请求授权">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="sn-list" id="list"><div class="sn-empty">加载中…</div></div>
+    </aside>
+
+    <main class="sn-main">
+      <div class="sn-form">
+        <div class="row">
+          <input class="input name" id="fName" placeholder="授权名称（必填）" autocomplete="off">
+          <label class="check" title="是否有效（默认 True）">
+            <input type="checkbox" id="fValid" checked> 有效
+          </label>
+          <button class="btn sm primary" id="btnSave" title="保存（Ctrl+S）">保存</button>
+          <button class="btn sm" id="btnCopy" title="复制授权内容">复制</button>
+          <button class="btn sm danger" id="btnDelete" title="删除当前请求授权">删除</button>
+        </div>
+      </div>
+      <div class="sn-editor">
+        <textarea id="code" placeholder="在这里粘贴或编写授权内容（任意字符串，代码里自行使用）…"></textarea>
+      </div>
+      <div class="sn-status">
+        <span id="statusText">未选择授权</span>
+        <span class="spacer"></span>
+        <span id="metaText"></span>
+      </div>
+    </main>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="/static/auth.js"></script>
+<script src="/static/vendor/codemirror/codemirror.min.js"></script>
+<script src="/static/vendor/codemirror/active-line.min.js"></script>
+<script src="/static/vendor/codemirror/closebrackets.min.js"></script>
+<script src="/static/vendor/codemirror/matchbrackets.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  const $ = (s) => document.querySelector(s);
+  const listEl = $('#list');
+  const qEl = $('#q');
+  const nameEl = $('#fName');
+  const validEl = $('#fValid');
+  const statusEl = $('#statusText');
+  const metaEl = $('#metaText');
+
+  let cm = null;
+  let items = [];
+  let currentId = null;
+  let dirty = false;
+  let loading = false;
+  let searchTimer = null;
+  const API = '/api/auth-lib';
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function toast(msg, bad) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.classList.toggle('bad', !!bad);
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+  async function api(path, opt) {
+    const r = await fetch(path, opt);
+    if (!r.ok) {
+      let msg = 'HTTP ' + r.status;
+      try { const j = await r.json(); msg = j.detail || msg; } catch (e) {}
+      throw new Error(msg);
+    }
+    return r.json();
+  }
+  function setDirty(v) { dirty = !!v; renderStatus(); }
+  function renderStatus() {
+    if (loading) return;
+    if (!currentId) {
+      statusEl.textContent = dirty ? '新授权（未保存）' : '新授权';
+      statusEl.className = dirty ? 'dirty' : '';
+    } else {
+      statusEl.textContent = dirty ? '有未保存的修改' : '已保存';
+      statusEl.className = dirty ? 'dirty' : 'ok';
+    }
+  }
+  function confirmDiscard() {
+    return !dirty || confirm('当前请求授权有未保存的修改，继续将丢弃这些修改，确定吗？');
+  }
+
+  /* ------------------------------ 编辑器 ------------------------------ */
+  function initEditor() {
+    cm = CodeMirror.fromTextArea($('#code'), {
+      lineNumbers: true,
+      lineWrapping: true,
+      indentUnit: 4,
+      tabSize: 4,
+      styleActiveLine: true,
+      viewportMargin: 10,
+      extraKeys: {
+        'Ctrl-S': () => { save(); return false; },
+        'Cmd-S': () => { save(); return false; },
+      },
+    });
+    cm.on('change', () => { if (!loading) setDirty(true); });
+  }
+
+  /* ------------------------------ 列表 ------------------------------ */
+  function renderList() {
+    if (!items.length) {
+      listEl.innerHTML = '<div class="sn-empty">还没有请求授权<br>点右上角「+ 新建」写一条，或「导入 JSON」</div>';
+      return;
+    }
+    listEl.innerHTML = items.map((it) => {
+      const valid = it.is_valid !== false;
+      return `<div class="sn-item${it.id === currentId ? ' active' : ''}" data-id="${esc(it.id)}">
+        <div class="t" title="${esc(it.name)}">${esc(it.name)}</div>
+        <div class="meta"><span class="sn-tag${valid ? '' : ' off'}">${valid ? '有效' : '已失效'}</span><span class="sn-time">${esc((it.updated_at || '').slice(5, 16))}</span></div>
+      </div>`;
+    }).join('');
+  }
+
+  async function loadList() {
+    const p = new URLSearchParams();
+    if (qEl.value.trim()) p.set('keyword', qEl.value.trim());
+    p.set('limit', '200');
+    try {
+      const d = await api(API + '?' + p.toString());
+      items = d.items || [];
+      renderList();
+    } catch (e) {
+      listEl.innerHTML = `<div class="sn-empty">加载失败：${esc(e.message)}</div>`;
+    }
+  }
+
+  /* ------------------------------ 表单 ------------------------------ */
+  function fillForm(row) {
+    loading = true;
+    currentId = row ? row.id : null;
+    nameEl.value = row ? (row.name || '') : '';
+    validEl.checked = row ? row.is_valid !== false : true;
+    cm.setValue(row ? (row.content || '') : '');
+    cm.clearHistory();
+    metaEl.textContent = row && row.updated_at ? `更新于 ${row.updated_at}` : '';
+    loading = false;
+    dirty = false;
+    renderStatus();
+    renderList();
+  }
+
+  async function openAuth(id) {
+    if (!confirmDiscard()) return;
+    try {
+      const row = await api(API + '/' + encodeURIComponent(id));
+      fillForm(row);
+      history.replaceState(null, '', '/auth-lib?id=' + encodeURIComponent(id));
+    } catch (e) {
+      toast('打不开这条请求授权：' + e.message, true);
+      await loadList();
+    }
+  }
+
+  function newAuth() {
+    if (!confirmDiscard()) return;
+    fillForm(null);
+    history.replaceState(null, '', '/auth-lib');
+    nameEl.focus();
+  }
+
+  function payload() {
+    return { name: nameEl.value.trim(), content: cm.getValue(), is_valid: !!validEl.checked };
+  }
+
+  async function save() {
+    const body = payload();
+    if (!body.name) { toast('名称不能为空', true); nameEl.focus(); return; }
+    try {
+      let res;
+      if (currentId) {
+        res = await api(API + '/' + encodeURIComponent(currentId), {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        });
+      } else {
+        res = await api(API, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        });
+      }
+      const row = res.item;
+      currentId = row.id;
+      dirty = false;
+      metaEl.textContent = row.updated_at ? `更新于 ${row.updated_at}` : '';
+      renderStatus();
+      history.replaceState(null, '', '/auth-lib?id=' + encodeURIComponent(row.id));
+      await loadList();
+      toast('已保存');
+    } catch (e) {
+      toast('保存失败：' + e.message, true);
+    }
+  }
+
+  async function del() {
+    if (!currentId) { toast('当前没有已保存的请求授权', true); return; }
+    if (!confirm('确定删除这条请求授权？删除后无法恢复。')) return;
+    try {
+      await api(API + '/' + encodeURIComponent(currentId), { method: 'DELETE' });
+      fillForm(null);
+      history.replaceState(null, '', '/auth-lib');
+      await loadList();
+      toast('已删除');
+    } catch (e) {
+      toast('删除失败：' + e.message, true);
+    }
+  }
+
+  async function copyContent() {
+    const text = cm.getValue();
+    if (!text) { toast('内容是空的', true); return; }
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('内容已复制到剪贴板');
+    } catch (e) {
+      cm.execCommand('selectAll');
+      const ok = document.execCommand('copy');
+      toast(ok ? '内容已复制到剪贴板' : '复制失败，请手动 Ctrl+C', !ok);
+    }
+  }
+
+  async function importFile(file) {
+    if (!file) return;
+    const text = await file.text();
+    if (!confirmDiscard()) return;
+    try {
+      const res = await api(API + '/import', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text,
+      });
+      let msg = `导入完成：新增 ${res.imported} 条（文件里共 ${res.total} 条）`;
+      if (res.failed && res.failed.length) {
+        msg += `，跳过 ${res.failed.length} 条`;
+        alert(msg + '\n\n被跳过的条目：\n' + res.failed.slice(0, 10)
+          .map((f) => `第 ${f.index} 条 ${f.name ? '「' + f.name + '」' : ''}：${f.why}`).join('\n'));
+      } else {
+        toast(msg);
+      }
+      await loadList();
+    } catch (e) {
+      toast('导入失败：' + e.message, true);
+    }
+  }
+
+  /* ------------------------------ 事件 ------------------------------ */
+  function bind() {
+    $('#btnNew').addEventListener('click', newAuth);
+    $('#btnSave').addEventListener('click', save);
+    $('#btnDelete').addEventListener('click', del);
+    $('#btnCopy').addEventListener('click', copyContent);
+    $('#btnImport').addEventListener('click', () => $('#importFile').click());
+    $('#importFile').addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = '';
+      await importFile(f);
+    });
+    $('#btnExport').addEventListener('click', (e) => {
+      if (dirty && !confirmDiscard()) e.preventDefault();
+    });
+
+    listEl.addEventListener('click', (e) => {
+      const el = e.target.closest('.sn-item');
+      if (el) openAuth(el.dataset.id);
+    });
+
+    qEl.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadList, 300);
+    });
+
+    [nameEl, validEl].forEach((el) => {
+      el.addEventListener('input', () => { if (!loading) setDirty(true); });
+      el.addEventListener('change', () => { if (!loading) setDirty(true); });
+    });
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        save();
+      }
+    });
+    window.addEventListener('beforeunload', (e) => {
+      if (dirty) { e.preventDefault(); e.returnValue = ''; }
+    });
+  }
+
+  async function boot() {
+    initEditor();
+    bind();
+    fillForm(null);
+    await loadList();
+    const p = new URLSearchParams(location.search);
+    const wantId = p.get('id');
+    const wantName = p.get('name');
+    if (wantId) {
+      try {
+        fillForm(await api(API + '/' + encodeURIComponent(wantId)));
+        renderList();
+        return;
+      } catch (e) { /* 找不到就往下走 */ }
+    }
+    if (wantName) {
+      const hit = items.find((it) => it.name === wantName);
+      if (hit) { await openAuth(hit.id); return; }
+    }
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

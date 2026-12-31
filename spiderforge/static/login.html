@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>登录 · SpiderForge 采集工坊</title>
+<!-- 图标用 data URI 内联：页面自包含，未登录时不发额外请求（/static 是鉴权后的） -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext y='19' font-size='18'%3E%F0%9F%95%B8%3C/text%3E%3C/svg%3E">
+<!-- 自包含：不引用 /static 下任何文件，未登录时也能完整渲染 -->
+<style>
+  :root {
+    --bg: #0a0d14; --panel: #11151f; --line: #232a3a;
+    --text: #e7ecf6; --muted: #6f7b92; --accent: #6d8cff;
+    --danger: #f4736f; --ok: #37d6c0;
+    --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    --sans: "Inter", -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; font-family: var(--sans); color: var(--text); background: var(--bg);
+    display: flex; align-items: center; justify-content: center;
+    background-image:
+      radial-gradient(1000px 600px at 50% -10%, rgba(109, 140, 255, .12), transparent 60%),
+      radial-gradient(700px 400px at 90% 110%, rgba(55, 214, 192, .07), transparent 60%);
+  }
+  .card {
+    width: 380px; max-width: calc(100vw - 32px);
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+    padding: 40px 36px 32px; text-align: center;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, .55);
+  }
+  .logo { width: 52px; height: 52px; margin: 0 auto 18px; display: block; }
+  h1 { font-size: 17px; font-weight: 600; letter-spacing: .3px; margin: 0 0 6px; }
+  .sub { color: var(--muted); font-size: 12.5px; margin: 0 0 26px; }
+  input {
+    width: 100%; padding: 13px 14px; font-size: 14px; font-family: var(--mono);
+    color: var(--text); background: var(--bg); border: 1.5px solid var(--line);
+    border-radius: 10px; outline: none; text-align: center; letter-spacing: 2px;
+    transition: border-color .18s, box-shadow .18s;
+  }
+  input::placeholder { color: #4a5468; letter-spacing: 0; font-family: var(--sans); }
+  input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(109, 140, 255, .16); }
+  input.bad { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(244, 115, 111, .16); animation: shake .34s; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0) }
+    25% { transform: translateX(-6px) } 50% { transform: translateX(6px) } 75% { transform: translateX(-3px) }
+  }
+  /* 没有可见按钮了：输入停顿就自动校验。留着的那颗 submit 是 hidden 的，
+     只为了让浏览器把回车当成提交（UA 默认 [hidden] { display: none }，不用另写样式）。 */
+  .hint { min-height: 18px; margin-top: 14px; font-size: 12.5px; color: var(--muted); }
+  .hint.bad { color: var(--danger); }
+  .hint.good { color: var(--ok); }
+</style>
+</head>
+<body>
+<form class="card" id="form" autocomplete="off">
+  <svg class="logo" viewBox="0 0 48 48" fill="none">
+    <rect x="2" y="2" width="44" height="44" rx="12" fill="rgba(109,140,255,.14)" stroke="#6d8cff" stroke-width="1.6"/>
+    <path d="M24 13l8 3.4v6.1c0 5-3.3 9.4-8 10.9-4.7-1.5-8-5.9-8-10.9v-6.1L24 13z"
+          stroke="#6d8cff" stroke-width="1.7" stroke-linejoin="round"/>
+    <circle cx="24" cy="23" r="2.1" fill="#37d6c0"/>
+    <path d="M24 25.1v3.3" stroke="#37d6c0" stroke-width="1.7" stroke-linecap="round"/>
+  </svg>
+  <h1>SpiderForge 采集工坊</h1>
+  <p class="sub">请输入访问密钥</p>
+  <input type="password" id="key" placeholder="访问密钥" autocomplete="current-password"
+         autofocus spellcheck="false">
+  <!-- 不放可见按钮：输入停顿就自动校验，粘贴直接进。
+       隐藏的 submit 按钮留着，保证浏览器把回车当提交（有些浏览器没有 submit 控件就不提交）。 -->
+  <button type="submit" hidden aria-hidden="true" tabindex="-1"></button>
+  <div class="hint" id="hint"></div>
+</form>
+
+<script>
+(function () {
+  const form = document.getElementById('form');
+  const input = document.getElementById('key');
+  const hint = document.getElementById('hint');
+
+  // 输入停顿多久自动校验。太短会在打字途中反复提交（服务端有登录限速，
+  // 每次失败都计数），800ms 是「手停下来想一下」和「还在打字」的分界。
+  const DEBOUNCE = 800;
+  // 太短的值不自动提交：密钥不可能 5、6 位，而边打边提交会把失败次数耗光。
+  const MIN_LEN = 8;
+
+  let busy = false;
+  let timer = null;
+  let tried = '';      // 上次自动校验用过的值：同样的值不重复提交
+
+  /** 只接受站内路径：挡掉 //evil.com 和 /\evil.com 这类开放重定向 */
+  function safeNext() {
+    const raw = new URLSearchParams(location.search).get('next') || '/';
+    if (!raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) return '/';
+    if (raw.startsWith('/login')) return '/';
+    return raw;
+  }
+  function say(text, cls) {
+    hint.textContent = text || '';
+    hint.className = 'hint' + (cls ? ' ' + cls : '');
+  }
+
+  async function submit(key, force) {
+    key = (key || '').trim();
+    if (busy) return;
+    if (!key) { input.focus(); return; }
+    if (!force && key === tried) return;     // 手停下来了但内容没变，不必再打一次请求
+    tried = key;
+
+    busy = true;
+    input.classList.remove('bad');
+    say('校验中…');
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key }),
+      });
+      if (res.ok) {
+        say('✓ 验证通过，正在进入…', 'good');
+        location.href = safeNext();
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      say(data.detail || '密钥错误，请重试', 'bad');
+      input.value = ''; input.focus();
+      input.classList.add('bad');
+      tried = '';                            // 清空后重新输入，允许再校验
+      setTimeout(() => input.classList.remove('bad'), 400);
+    } catch (err) {
+      say('连不上服务，请确认后端还在运行', 'bad');
+      tried = '';
+    } finally {
+      busy = false;
+    }
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    const value = input.value.trim();
+    if (value.length < MIN_LEN) { say(''); return; }   // 还没打完，别急着提交
+    timer = setTimeout(() => submit(value, false), DEBOUNCE);
+  }
+
+  input.addEventListener('input', schedule);
+  // 粘贴 = 一次给全，立刻校验（复制密钥是主要用法，等 800ms 反而慢）
+  input.addEventListener('paste', () => setTimeout(() => submit(input.value, false), 60));
+  // 回车永远强制提交：哪怕和上次试过的值相同，也可能是用户手改回来再试
+  form.addEventListener('submit', (e) => { e.preventDefault(); submit(input.value, true); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); submit(input.value, true); }
+  });
+
+  // 已经登录过就直接进去，别让人再输一次（刷新登录页时很常见）
+  fetch('/api/auth/me', { cache: 'no-store' })
+    .then((r) => r.json())
+    .then((d) => { if (d && d.authed) location.href = safeNext(); })
+    .catch(() => {});
+})();
+</script>
+</body>
+</html>

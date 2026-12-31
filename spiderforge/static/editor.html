@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpiderForge · 编辑运行</title>
+<style>
+  /* CSS 还没解析完时的兜底底色。不给的话浏览器先用默认白底，刷新会白闪一下。
+     body 有自己的背景，这里只影响首帧和 overscroll 露出来的那条边。 */
+  html { background: #0a0d14; }
+</style>
+<script>
+  // 之前开过「浅色底」的话，首帧也用浅色，别反过来闪一下黑
+  try {
+    if (localStorage.getItem('forge.run.light') === '1') {
+      document.documentElement.style.background = '#f1f5fb';
+    }
+  } catch (e) { /* 隐私模式拿不到 localStorage，忽略 */ }
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext y='19' font-size='18'%3E%E2%96%B6%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/vendor/codemirror/codemirror.min.css">
+<link rel="stylesheet" href="/static/vendor/codemirror/dialog.css">
+<link rel="stylesheet" href="/static/runner.css">
+<link rel="stylesheet" href="/static/clearable.css">
+<link rel="stylesheet" href="/static/esstatus.css">
+<style>
+  /* 编辑运行页在 runner 基础上补充的少量控件样式 */
+  .pane-head .check { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--text-2); cursor: pointer; user-select: none; }
+  .pane-head .check input { width: 14px; height: 14px; accent-color: var(--accent); cursor: pointer; margin: 0; }
+  .pane-head .check.off { opacity: .38; pointer-events: none; }
+  .btn.mini { height: 30px; padding: 0 11px; font-size: 12px; }
+  .btn:disabled, .btn.mini:disabled { opacity: .38; cursor: not-allowed; }
+  .btn:disabled:hover { background: var(--panel-3); border-color: #33405a; color: var(--text); }
+  .subbar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--panel-2); flex: none; flex-wrap: wrap; }
+  .mini-input { flex: 1; min-width: 200px; padding: 4px 9px; background: var(--bg-soft); border: 1px solid var(--line);
+    border-radius: 6px; color: var(--text-2); font-family: var(--mono); font-size: 11.5px; outline: none; }
+  .mini-input[readonly] { color: var(--muted); border-style: dashed; }
+  /* 额外操作下拉：选项全部来自后端 compose_ops.py */
+  .op-select {
+    height: 22px; max-width: 200px; padding: 0 4px; cursor: pointer;
+    background: var(--sunken); color: var(--text-2);
+    border: 1px solid var(--line); border-radius: 6px;
+    font-family: inherit; font-size: 10.5px; outline: none;
+    /* 让原生下拉弹层跟着深色走：库里那份用 <optgroup> 分组，
+       分组标题（粗体+缩进）只有弹层是深色时才看得清 */
+    color-scheme: dark;
+  }
+  .op-select:focus { border-color: var(--accent); color: var(--text); }
+  /* 分段控件：一个凹槽里放两个选项（和 .ratio 一个路子） */
+  .kind-seg {
+    display: inline-flex; gap: 2px; padding: 3px;
+    background: var(--sunken); border: 1px solid var(--line-soft); border-radius: 8px;
+  }
+  .kind-seg .mini-btn {
+    height: 26px; padding: 0 16px; border: 0; background: transparent;
+    border-radius: 6px; font-size: 11.5px; color: var(--muted);
+  }
+  .kind-seg .mini-btn:hover { background: rgba(255, 255, 255, .05); color: var(--text-2); border: 0; }
+  .kind-seg .mini-btn.on {
+    background: rgba(55, 214, 192, .15); color: #8ef0dc;
+    box-shadow: inset 0 0 0 1px rgba(55, 214, 192, .28);
+  }
+  .mini-btn:disabled { opacity: .38; cursor: not-allowed; }
+  .mini-btn:disabled:hover { color: var(--muted); border-color: var(--line); }
+
+  /* 入库勾选旁的「?」说明按钮 */
+  .q { width: 15px; height: 15px; padding: 0; border-radius: 50%; font-size: 9.5px; line-height: 1; margin-left: 1px;
+    color: var(--muted); border: 1px solid var(--line); background: var(--panel-2); font-weight: 700; cursor: pointer; }
+  .q:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .q:disabled { opacity: .35; cursor: not-allowed; }
+
+  /* 弹窗（查看临时代码 / 入库说明） */
+  .modal { position: fixed; inset: 0; background: rgba(5, 8, 14, .62); display: none; align-items: center; justify-content: center; z-index: 70; }
+  .modal.on { display: flex; }
+
+  /* CodeMirror 接管前，这块是原生 textarea：浏览器默认白底小框（带右下角调整手柄），
+     刷新 / 首次进入时会在代码区左上角闪一块白。先按代码区配色铺满，
+     CM 初始化后自己会用 inline display:none 把它藏起来。 */
+  #code {
+    display: block;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 8px 4px;
+    border: 0;
+    outline: 0;
+    resize: none;
+    background: var(--code-bg);
+    color: var(--code-text);
+    font-family: var(--mono);
+    font-size: 12.4px;
+    line-height: 1.55;
+  }
+
+  /* 代码区右下角那块白：是 CodeMirror 自己的填充元素（vendor 里写死 background: white），
+     横竖滚动条同时出现时才显示。深色界面上特别扎眼，去掉。 */
+  .CodeMirror-scrollbar-filler,
+  .CodeMirror-gutter-filler { background-color: transparent !important; }
+
+  /* 顺带把原生滚动条交汇处也压掉（有的浏览器会画浅色方块） */
+  .CodeMirror-scroll::-webkit-scrollbar-corner,
+  .CodeMirror::-webkit-scrollbar-corner,
+  #code::-webkit-scrollbar-corner { background: transparent; }
+
+  /* ------------------ 实时改动标记（对比数据库版本） ------------------ */
+  /* 头栏元素太多（文件名 + 4 个 pill + 下拉 + 4 个按钮），窄一点就折行。
+     这里用**容器查询**按「代码区自身宽度」收缩 —— 不能用窗口宽度：
+     分栏比例 1:2 时窗口很宽、代码区只有 380px，媒体查询根本不触发。
+     收缩顺序（先舍最不重要的）：Ctrl+Enter 提示 → 行数/KB → 光标位置 →
+     改动统计 → 「额外操作」四个字 → 文件名宽度。flex-wrap 留作兜底，正常不触发。 */
+  #paneCode { container-type: inline-size; }
+  /* 永远单行：宽了就靠 spacer 顶开，窄了靠下面几条 container query 逐项隐藏。
+     spacer 会把剩余空间吃掉，所以「会不会溢出」只看 scrollWidth 与 clientWidth 的差 */
+  #paneCode .pane-head { flex-wrap: nowrap; overflow: hidden; }
+  #paneCode .pane-head > * { flex: 0 0 auto; }
+  #paneCode .pane-head .spacer { flex: 1 1 auto; min-width: 0; }
+  #paneCode .pane-head #fileLabel {
+    flex: 0 1 auto; min-width: 0; max-width: 160px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #paneCode .pane-head .pill-mini { white-space: nowrap; }
+  #paneCode .pane-head .hint {
+    flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap;
+  }
+  #paneCode .pane-head .op-select { max-width: 150px; }
+
+  @container (max-width: 980px) {
+    #paneCode .pane-head .hint { display: none; }
+  }
+  @container (max-width: 860px) {
+    #paneCode .pane-head #codeStat { display: none; }
+  }
+  @container (max-width: 760px) {
+    #paneCode .pane-head #cursorPos { display: none; }
+  }
+  @container (max-width: 660px) {
+    #paneCode .pane-head #diffStat { display: none; }
+  }
+  @container (max-width: 570px) {
+    #paneCode .pane-head #opText { display: none; }
+    #paneCode .pane-head .op-select { max-width: 96px; }
+  }
+  @container (max-width: 470px) {
+    #paneCode .pane-head #fileLabel { max-width: 84px; }
+  }
+  /* 1:2 分栏 + 1180 窗口时代码区只有 ~380px：文件名和下拉再各让一截 */
+  @container (max-width: 430px) {
+    #paneCode .pane-head #fileLabel { max-width: 56px; }
+    #paneCode .pane-head .op-select { max-width: 72px; }
+  }
+  /* 再窄（视口 1100 左右还拉 1:2）就只能砍到下拉只剩一个选择框了 —— 
+     比折行强，也基本到了这个页面还能用的极限 */
+  @container (max-width: 370px) {
+    #paneCode .pane-head { padding-left: 8px; padding-right: 8px; }
+    #paneCode .pane-head #fileLabel { max-width: 38px; }
+    #paneCode .pane-head .op-select { max-width: 48px; }
+  }
+
+  /* 选中字数：浮在代码区右下角。塞进顶栏会把后面的按钮挤走（用户 11-18 反馈） */
+  .sel-info {
+    position: absolute; right: 16px; bottom: 12px; z-index: 6;
+    font: 10.5px/1.7 var(--mono); color: var(--text-2);
+    background: var(--panel-2); border: 1px solid var(--line);
+    border-radius: 5px; padding: 0 7px;
+    opacity: .92; pointer-events: none;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .22);
+  }
+  body.light .sel-info { box-shadow: 0 2px 10px rgba(30, 43, 64, .14); }
+
+  /* 查找条：浮在代码区右上角，Ctrl+F 打开，输入即搜 */
+  .findbar {
+    position: absolute; top: 8px; right: 18px; z-index: 8;
+    display: flex; align-items: center; gap: 4px;
+    height: 30px; padding: 0 6px 0 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
+  }
+  body.light .findbar { box-shadow: 0 6px 20px rgba(30, 43, 64, .16); }
+  .find-input {
+    width: 168px; height: 24px; padding: 0 6px;
+    background: var(--sunken); border: 1px solid var(--line-soft); border-radius: 5px;
+    color: var(--text); font-family: var(--mono); font-size: 12px; outline: none;
+  }
+  .find-input:focus { border-color: var(--accent); }
+  .find-input::placeholder { color: var(--muted); }
+  .find-count {
+    min-width: 46px; text-align: center;
+    font-family: var(--mono); font-size: 10.5px; color: var(--muted);
+    white-space: nowrap;
+  }
+  .find-count.none { color: var(--danger); }
+  .find-btn {
+    width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px;
+    background: transparent; color: var(--text-2); font-size: 14px; line-height: 1;
+    cursor: pointer;
+  }
+  .find-btn:hover { background: rgba(255, 255, 255, .08); color: var(--text); }
+  .find-btn:disabled { opacity: .35; cursor: default; }
+  .find-btn:disabled:hover { background: transparent; color: var(--text-2); }
+  body.light .find-btn:hover { background: rgba(20, 40, 80, .08); }
+
+  /* 命中高亮：全部命中淡黄，当前那条橙一点 */
+  .cm-find-hit { background: rgba(243, 178, 74, .22); }
+  .cm-find-current { background: rgba(243, 178, 74, .55); outline: 1px solid rgba(243, 178, 74, .5); }
+  body.light .cm-find-hit { background: rgba(230, 150, 20, .28); }
+  body.light .cm-find-current { background: rgba(230, 150, 20, .6); }
+
+  /* 代码里的链接：平时点线下划，按住 Ctrl / Cmd 时变蓝可点 */
+  .cm-url {
+    text-decoration: underline; text-decoration-style: dotted;
+    text-underline-offset: 2px; cursor: pointer;
+  }
+  body.link-mode .cm-url {
+    color: var(--accent) !important;
+    text-decoration-style: solid;
+    background: rgba(109, 140, 255, .14);
+  }
+  /* 日志里的链接 */
+  .log-link {
+    color: var(--log-meta); text-decoration: underline;
+    text-underline-offset: 2px; word-break: break-all;
+  }
+  .log-link:hover { color: var(--accent); }
+
+  #diffStat { cursor: pointer; user-select: none; }
+  #diffStat.clean { cursor: default; color: var(--muted); }
+  #diffStat .da { color: #57c98a; }
+  #diffStat .dm { color: #e2b341; }
+  #diffStat .dd { color: #e06c75; }
+  #diffStat .sep { color: var(--muted); opacity: .55; margin: 0 3px; }
+  body.light #diffStat .da { color: #1c7c46; }
+  body.light #diffStat .dm { color: #9a6b06; }
+  body.light #diffStat .dd { color: #b23a44; }
+
+  .CodeMirror-gutter.diff-gutter { width: 12px !important; min-width: 12px; }
+  .diff-gutter .dg {
+    font: 10px/1.5 var(--mono); text-align: center; opacity: .95; user-select: none;
+  }
+  .dg.add { color: #57c98a; }
+  .dg.mod { color: #e2b341; }
+  .dg.del { color: #e06c75; }
+  body.light .dg.add { color: #1c7c46; }
+  body.light .dg.mod { color: #9a6b06; }
+  body.light .dg.del { color: #b23a44; }
+
+  /* 只加行背景，不动文档：不污染撤销栈，也不影响光标和搜索 */
+  .cm-diff-add { background: rgba(46, 160, 67, .15); }
+  .cm-diff-mod { background: rgba(226, 179, 65, .13); }
+  .cm-diff-del { box-shadow: inset 2px 0 0 rgba(224, 108, 117, .75); }
+  body.light .cm-diff-add { background: rgba(34, 139, 74, .13); }
+  body.light .cm-diff-mod { background: rgba(196, 143, 20, .16); }
+  body.light .cm-diff-del { box-shadow: inset 2px 0 0 rgba(190, 55, 65, .7); }
+
+  @keyframes diffFlash {
+    0%, 100% { background: transparent; }
+    35% { background: rgba(109, 140, 255, .30); }
+  }
+  .cm-diff-flash { animation: diffFlash .72s ease; }
+  .mbox { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; width: min(1080px, 94vw); max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; }
+  .mbox.narrow { width: min(860px, 92vw); }
+  .mbox-h { padding: 12px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
+  .mbox-h h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  .mstat { font-size: 11.5px; color: var(--muted); }
+  .mbox-b { flex: 1; overflow: auto; min-height: 0; background: var(--bg-soft); }
+  .mbox-f { padding: 10px 18px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; background: var(--panel-2); }
+  .m-hint { font-size: 12px; line-height: 1.7; color: var(--text-2); background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 9px 12px; border-radius: 0 8px 8px 0; }
+
+  /* 行级代码视图（绿色 = 平台新增，黄色 = 平台改写） */
+  .codeview { font-family: var(--mono); font-size: 11.5px; line-height: 1.5; padding: 8px 0; }
+  .cl { display: flex; align-items: flex-start; min-height: 17px; }
+  .cl .ln { width: 46px; flex: none; text-align: right; padding: 0 8px; color: var(--muted); background: var(--panel-2);
+    user-select: none; font-size: 10px; line-height: 17px; }
+  .cl .tx { flex: 1; padding: 0 10px; white-space: pre; overflow-x: auto; line-height: 17px; color: var(--text); }
+  .cl .src { flex: none; font-size: 9.5px; color: var(--muted); padding: 0 8px; background: var(--panel-2);
+    border-left: 1px solid var(--line); white-space: nowrap; line-height: 17px; }
+  .cl.add { background: rgba(55, 214, 192, .08); }
+  .cl.add .ln { background: rgba(55, 214, 192, .14); color: var(--accent-2); }
+  .cl.add .src { background: rgba(55, 214, 192, .12); color: var(--accent-2); border-left-color: rgba(55, 214, 192, .3); }
+  .cl.mod { background: rgba(243, 178, 74, .08); }
+  .cl.mod .ln { background: rgba(243, 178, 74, .14); color: var(--warn); }
+  .cl.mod .src { background: rgba(243, 178, 74, .12); color: var(--warn); border-left-color: rgba(243, 178, 74, .3); }
+  /* diff 用：红色 = 这次被删掉的行 */
+  .cl.del { background: rgba(244, 115, 111, .08); }
+  .cl.del .ln { background: rgba(244, 115, 111, .14); color: var(--danger); }
+  .cl.del .tx { color: #e6b3b1; text-decoration: line-through; text-decoration-color: rgba(244,115,111,.45); }
+  .cl.del .src { background: rgba(244, 115, 111, .12); color: var(--danger); border-left-color: rgba(244, 115, 111, .3); }
+
+  /* ── 保存到配置信息：一屏小表单，按 8px 节奏排 ── */
+  #mSaveLib .mbox { width: min(620px, 92vw); }
+  /* 三区左右统一 20px：标题、内容、底部按钮的中轴线才对得齐 */
+  #mSaveLib .mbox-h { padding: 13px 20px; }
+  #mSaveLib .mbox-b { padding: 18px 20px 20px; background: var(--panel); }
+  #mSaveLib .mbox-f { padding: 12px 20px; }
+  #mSaveLib .mbox-h h3 { font-size: 14.5px; }
+  #mSaveLib .mstat {                     /* 标题旁的「列表代码 / 详情代码」徽标 */
+    font-size: 10.5px; padding: 2px 9px; border-radius: 99px;
+    background: var(--panel-3); color: var(--text-2); border: 1px solid var(--line-soft);
+  }
+  #mSaveLib .mbox-f .btn { min-width: 84px; justify-content: center; }
+  #mSaveLib .field-label {
+    display: block; font-size: 11px; color: var(--muted);
+    margin: 0 0 7px; letter-spacing: .2px;
+  }
+  #mSaveLib .field-label:not(:first-child) { margin-top: 20px; }
+  #mSaveLib .kind-seg { margin-bottom: 9px; }
+
+  /* 说明文字两档：默认 muted，加粗部分用 text-2，不抢主内容 */
+  .m-note { font-size: 11.5px; line-height: 1.55; color: var(--muted); margin: 0; }
+  .m-note b { color: var(--text-2); font-weight: 500; }
+  #mSaveLib .m-note:last-child { margin-top: 9px; }
+
+  /* 名称提示：灰=规则，绿=可用，黄=同名会覆盖，红=不合法 */
+  .name-tip {
+    font-size: 11.5px; line-height: 1.45; color: var(--muted);
+    min-height: 17px; margin: 7px 0 0; padding: 0 2px;
+    transition: background .15s, padding .15s;
+  }
+  .name-tip.ok { color: var(--accent-2); }
+  /* 会拦人的两种状态做成提示条，别糊在输入框下面像溢出 */
+  .name-tip.warn, .name-tip.bad { margin-top: 9px; padding: 7px 12px; border-radius: 7px; }
+  .name-tip.warn { color: var(--warn); background: rgba(243, 178, 74, .1);
+    box-shadow: inset 0 0 0 1px rgba(243, 178, 74, .22); }
+  .name-tip.bad { color: var(--danger); background: rgba(244, 115, 111, .1);
+    box-shadow: inset 0 0 0 1px rgba(244, 115, 111, .22); }
+  /* 名称输入：略高一点，聚焦给个柔和外圈 */
+  .mbox input.input { width: 100%; height: 36px; padding: 0 12px; background: var(--sunken);
+    border: 1px solid var(--line); border-radius: 8px; color: var(--text);
+    font-family: var(--mono); font-size: 12.5px; outline: none; transition: .15s; }
+  .mbox input.input:hover { border-color: #33405a; }
+  .mbox input.input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(109, 140, 255, .16); }
+  .mbox .field-label { font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 5v14l11-7z"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <h1>SpiderForge Editor</h1>
+      <p id="brandSub">编辑运行 · 修改代码 · 勾选入库跑一遍</p>
+    </div>
+  </div>
+
+  <div class="actions">
+    <a class="btn icon" href="/" title="返回工作台" style="width:auto;padding:0 11px;text-decoration:none">工作台</a>
+    <a class="btn icon" href="/snippets" target="_blank" rel="noopener"
+       title="代码片段库：常用参考代码的增删改查（新标签页打开）"
+       style="width:auto;padding:0 11px;text-decoration:none">代码片段</a>
+    <a class="btn icon" href="/auth-lib" target="_blank" rel="noopener"
+       title="请求授权库：登录信息 / Cookie / Token 等自定义凭据的增删改查（新标签页打开）"
+       style="width:auto;padding:0 11px;text-decoration:none">请求授权</a>
+    <span class="state" id="state"><i></i>就绪</span>
+    <div class="settings-wrap">
+      <button class="btn icon" id="btnSettings" title="设置" aria-haspopup="true" aria-expanded="false">⚙️</button>
+      <div class="settings-menu" id="settingsMenu" hidden>
+        <div class="sm-item" id="setLight" role="button" tabindex="0">
+          <span class="sm-ico" id="setLightIcon">💡</span>
+          <span>开灯（浅色底）</span>
+          <span class="sm-state" id="setLightState">关</span>
+        </div>
+        <div class="sm-item" id="setWrap" role="button" tabindex="0" title="代码区和日志区一起折行">
+          <span class="sm-ico">↔</span>
+          <span>自动折行（代码 + 日志）</span>
+          <span class="sm-state" id="setWrapState">关</span>
+        </div>
+        <div class="sm-item" id="setDiff" role="button" tabindex="0"
+             title="在行号左边标出相对数据库版本的改动（只对已入库的代码有效）">
+          <span class="sm-ico">±</span>
+          <span>改动标记（对比数据库版本）</span>
+          <span class="sm-state" id="setDiffState">开</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="meta" id="meta">
+  <label class="mtag" id="typeTag" for="typeSel"
+         title="页面类型：决定「额外操作」有哪些、运行方式、文件名，以及注入规则存进哪个字段">
+    <b>类型</b>
+    <select id="typeSel">
+      <option value="list">列表页</option>
+      <option value="detail">详情页</option>
+    </select>
+  </label>
+  <span class="mtag"><b>引擎</b><span id="metaEngine">-</span></span>
+  <span class="mtag"><b>解析</b><span id="metaParse">-</span></span>
+  <label class="mtag timeout">
+    <b>超时</b>
+    <select id="timeout">
+      <option value="30">30 秒</option>
+      <option value="60">60 秒</option>
+      <option value="120" selected>120 秒</option>
+      <option value="300">300 秒</option>
+      <option value="600">600 秒</option>
+    </select>
+  </label>
+</div>
+
+<main class="grid" id="main">
+  <section class="pane" id="paneCode">
+    <div class="pane-head">
+      <span class="dot"></span>
+      <span id="fileLabel">forge.py</span>
+      <span class="pill-mini" id="codeStat">-</span>
+      <span class="pill-mini" id="cursorPos">行 1, 列 1</span>
+      <span class="pill-mini diffstat" id="diffStat" hidden
+            title="和数据库里的版本比：~ 修改 / + 新增 / − 删除；点一下跳到下一处"></span>
+      <span class="spacer"></span>
+      <span class="hint" title="Ctrl+Enter 运行 · Ctrl+F 查找 · Ctrl+滚轮 缩放字号 · Tab 缩进"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> 运行</span>
+      <button class="btn mini" id="btnReset" title="丢弃编辑，恢复原始代码" hidden>重置</button>
+      <button class="btn mini primary" id="btnSaveLib" title="把这份代码保存到配置；会把当前选中的「额外操作」一并存成注入规则" hidden>保存到配置</button>
+      <button class="btn mini" id="btnSave" title="把当前代码写回数据库" hidden>保存</button>
+      <label class="check" id="opWrap" hidden
+             title="拼装时额外做什么。选项来自后端 compose_ops.py，改那里就能加/改操作">
+        <span id="opText">额外操作</span>
+        <select id="opSelect" class="op-select"></select>
+      </label>
+      <button class="btn mini" id="btnPeek" title="查看将要执行的代码" hidden>&lt;/&gt;</button>
+      <button class="btn primary run" id="btnRun" title="Ctrl+Enter">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16l13-8z"/></svg>
+        <span id="btnRunText">运行</span>
+      </button>
+    </div>
+    <div class="subbar" id="argDetail" hidden>
+      <span class="hint">详情 URL</span>
+      <input class="mini-input" id="detailUrl" spellcheck="false"
+             placeholder="留空则用代码里的 CONFIG.url；从列表点进来会自动填">
+    </div>
+    <div class="editor" id="editor">
+      <textarea id="code" data-no-clear spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+      <div class="sel-info" id="selInfo" hidden></div>
+      <div class="findbar" id="findBar" hidden>
+        <input id="findInput" class="find-input" placeholder="查找" spellcheck="false"
+               autocomplete="off" autocapitalize="off" data-no-clear>
+        <span class="find-count" id="findCount">0/0</span>
+        <button class="find-btn" id="findPrev" title="上一个（Shift+Enter）" tabindex="-1">↑</button>
+        <button class="find-btn" id="findNext" title="下一个（Enter）" tabindex="-1">↓</button>
+        <button class="find-btn" id="findClose" title="关闭（Esc）" tabindex="-1">×</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="splitter" id="splitter" title="拖动调整左右宽度"><i></i></div>
+
+  <section class="pane" id="paneLog">
+    <div class="pane-head">
+      <span class="dot alt"></span>
+      <span>执行日志</span>
+      <span class="pill-mini" id="logStat">空</span>
+      <span class="spacer"></span>
+      <span class="ratio" id="ratioBox" title="左右按比例">
+        <button class="rt" data-ratio="1:2">1:2</button>
+        <button class="rt on" data-ratio="1:1">1:1</button>
+        <button class="rt" data-ratio="2:1">2:1</button>
+      </span>
+      <label class="check"><input type="checkbox" id="autoScroll" checked><span>自动滚动</span></label>
+      <button class="mini-btn" id="btnClear">清空</button>
+      <button class="mini-btn" id="btnCopy">复制</button>
+    </div>
+    <div class="log" id="log">
+      <div class="empty" id="logEmpty">
+        <p>点击「运行」，日志会逐行流式输出</p>
+        <p class="sub">stdout 正常输出 · stderr 异常堆栈 · 断连即杀进程树</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <span id="footState">就绪</span>
+  <span>耗时 <b id="elapsed">0.00s</b></span>
+  <span>采集 <b id="itemCount">0</b> 条</span>
+  <span>行数 <b id="lineCount">0</b></span>
+  <span class="spacer"></span>
+  <span class="foot-hint">勾选「入库」运行时，数据按 (code_id, url) 去重写入 lists 表</span>
+</footer>
+
+<!-- 查看将要执行的代码 -->
+<div class="modal" id="mPeek">
+  <div class="mbox">
+    <div class="mbox-h"><h3>将要执行的代码</h3><span class="mstat" id="peekStat"></span>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn ghost sm" id="btnPeekCopy">复制全文</button>
+      <button class="btn ghost sm" onclick="closePeek()">关闭</button></div>
+    <div class="mbox-b"><div class="codeview" id="peekBody"></div></div>
+    <div class="mbox-f">
+      <span class="mstat" style="margin-right:auto">绿色 = 平台新增 · 黄色 = 平台改写 · 右侧标注该行来源</span>
+      <button class="btn sm" onclick="closePeek()">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 保存到配置信息：替代 window.prompt，带名称规则与同名提醒 -->
+<div class="modal" id="mSaveLib">
+  <div class="mbox narrow">
+    <div class="mbox-h"><h3>保存到配置信息</h3><span class="mstat" id="saveLibKind"></span>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn ghost sm" onclick="closeSaveLib()">关闭</button></div>
+    <div class="mbox-b" style="background:var(--panel)">
+      <label class="field-label">存成哪一半</label>
+      <div class="kind-seg" id="saveLibKindSeg">
+        <button type="button" class="mini-btn on" data-kind="list">列表代码</button>
+        <button type="button" class="mini-btn" data-kind="detail">详情代码</button>
+      </div>
+      <div class="m-note">同一份配置里，列表代码和详情代码各存各的，互不覆盖</div>
+
+      <label class="field-label">额外操作</label>
+      <select class="op-select" id="saveLibOp"></select>
+      <div class="m-note" id="saveLibOpHint">不存规则</div>
+
+      <label class="field-label">名称（唯一标识）</label>
+      <input class="input" id="saveLibName" spellcheck="false" autocomplete="off">
+      <div class="name-tip" id="saveLibTip"></div>
+      <div class="m-note">名称的 sha256 就是这份配置的 id：<b>同名会更新那一份</b>，
+        本次只写<b id="saveLibPart">列表代码</b>，另一部分不动。</div>
+    </div>
+    <div class="mbox-f">
+      <button class="btn ghost" onclick="closeSaveLib()">取消</button>
+      <button class="btn primary" id="btnSaveLibGo">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 与数据库版本对比：保存 / 重置前确认 -->
+<div class="modal" id="mDiff">
+  <div class="mbox">
+    <div class="mbox-h"><h3 id="diffTitle">与数据库版本对比</h3><span class="mstat" id="diffStatText"></span>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn ghost sm" onclick="closeDiff()">关闭</button></div>
+    <div class="mbox-b"><div class="codeview" id="diffBody" style="max-height:52vh; overflow:auto"></div></div>
+    <div class="mbox-f">
+      <span class="mstat" style="margin-right:auto">绿色 = 新增 · 红色 = 删除</span>
+      <button class="btn ghost" onclick="closeDiff()">取消</button>
+      <button class="btn primary" id="btnDiffGo">确定</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/auth.js"></script>
+<script src="/static/clearable.js"></script>
+<script src="/static/esstatus.js"></script>
+<script src="/static/vendor/codemirror/codemirror.min.js"></script>
+<script src="/static/vendor/codemirror/python.min.js"></script>
+<script src="/static/vendor/codemirror/matchbrackets.min.js"></script>
+<script src="/static/vendor/codemirror/closebrackets.min.js"></script>
+<script src="/static/vendor/codemirror/active-line.min.js"></script>
+<script src="/static/vendor/codemirror/comment.min.js"></script>
+<script src="/static/vendor/codemirror/searchcursor.min.js"></script>
+<script src="/static/vendor/codemirror/search.min.js"></script>
+<script src="/static/vendor/codemirror/dialog.min.js"></script>
+<script src="/static/editor.js"></script>
+</body>
+</html>

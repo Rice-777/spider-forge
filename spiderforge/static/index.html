@@ -1,0 +1,2066 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpiderForge · 工作台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext y='19' font-size='18'%3E%F0%9F%95%B8%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/styles.css">
+<link rel="stylesheet" href="/static/clearable.css">
+<link rel="stylesheet" href="/static/esstatus.css">
+<style>
+  /* 导出选择：配置清单（每行一个勾选，默认全选） */
+  .exp-list { max-height: 46vh; overflow: auto; display: flex; flex-direction: column; gap: 2px;
+    border: 1px solid var(--line-soft); border-radius: 8px; padding: 6px; background: #0a0e15; }
+  .exp-item { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 6px;
+    cursor: pointer; font-size: 12.5px; }
+  .exp-item:hover { background: rgba(255,255,255,.035); }
+  .exp-item .exp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* 导入结果：失败行逐条列（不用 table —— 原因很长，表格在窄弹窗里会被裁掉） */
+  #impList { display: flex; flex-direction: column; gap: 8px; max-height: 48vh; overflow: auto; }
+  #impList .imp-item { padding: 8px 10px; border: 1px solid var(--line-soft); border-radius: 8px; background: #0a0e15; }
+  #impList .imp-head { display: flex; gap: 10px; align-items: baseline; font-size: 12px; }
+  #impList .imp-row { flex: 0 0 auto; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+  #impList .imp-why { margin-top: 4px; font-size: 11.5px; line-height: 1.6; color: var(--danger); word-break: break-word; }
+
+  /* 首页在 styles.css 主题上补充的布局与表格样式 */
+  body { overflow: auto; }
+  .home { flex: 1 1 auto; width: 100%; max-width: 1800px; margin: 0 auto; padding: 26px 24px 40px; display: flex; flex-direction: column; gap: 18px; }
+  .h-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .h-stats { font-size: 12px; color: var(--muted); }
+  .h-stats b { color: var(--accent-2); font-family: var(--mono); font-weight: 600; }
+  .h-stats .stat-link { border: 0; background: transparent; padding: 1px 4px; margin: 0 -2px;
+    border-radius: 5px; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
+  .h-stats .stat-link:hover { color: var(--accent); background: rgba(109, 140, 255, .12); }
+  .h-stats .stat-link.on { color: var(--text); font-weight: 600; background: rgba(109, 140, 255, .16);
+    box-shadow: inset 0 0 0 1px rgba(109, 140, 255, .35); }
+  .h-stats .stat-link[data-kind="abnormal"] { color: var(--danger); }
+  .h-stats .stat-sep { color: var(--muted); }
+  .seg-bar { display: flex; align-items: center; gap: 10px; }
+  .seg-bar .seg { margin: 0; }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .tw { overflow: auto; max-height: calc(100vh - 320px); min-height: 140px; }
+  table { width: 100%; min-width: 1080px; border-collapse: collapse; font-size: 12.5px; }
+  thead th { position: sticky; top: 0; background: var(--panel-2); text-align: left; padding: 9px 14px; font-size: 11px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); white-space: nowrap; z-index: 2; }
+  tbody td { padding: 9px 14px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+  tbody tr:hover td { background: var(--panel-2); }
+  .td-name { color: var(--text); cursor: pointer; min-width: 120px; max-width: 280px; font-weight: 500; word-break: normal; overflow-wrap: anywhere; }
+  .td-name:hover { color: var(--accent); }
+  .td-name a { color: inherit; text-decoration: none; }
+  .td-name a:hover { color: var(--accent); text-decoration: underline; }
+  .td-note { max-width: 200px; min-width: 120px; white-space: normal; }
+  /* 备注：正常换行显示，超过 2 行用 … 截断（完整内容看 title 悬停提示） */
+  .td-note .note-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    overflow: hidden; white-space: normal; word-break: break-word; overflow-wrap: anywhere; line-height: 1.45; }
+  .td-date { white-space: nowrap; }
+  .td-url { font-family: var(--mono); font-size: 11.5px; color: var(--text-2); max-width: 420px; word-break: break-all; }
+  .td-url a { color: inherit; text-decoration: none; }
+  .td-url a:hover { color: var(--accent); }
+  .td-muted { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+  .ops { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; }
+  .empty { padding: 34px; text-align: center; color: var(--muted); font-size: 12.5px; }
+  .empty a { color: var(--accent); }
+  .pager { display: flex; align-items: center; gap: 7px; padding: 9px 14px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted); flex-wrap: wrap; }
+  .pager .pn { padding: 3px 9px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-family: var(--mono); }
+  .pager .spacer { flex: 1; }
+  select.mini, input.mini { background: var(--panel-2); border: 1px solid var(--line); color: var(--text); border-radius: 7px; padding: 4px 8px; font-family: inherit; font-size: 12px; outline: none; }
+  input.kw { min-width: 220px; padding: 7px 11px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); border-radius: 8px; font-family: inherit; font-size: 12.5px; outline: none; }
+  input.kw:focus { border-color: var(--accent); }
+  /* 删除确认框：不再用一行提示文字，对/错直接体现在边框上 */
+  input.kw.ok { border-color: var(--accent-2); }
+  input.kw.bad { border-color: var(--danger); }
+  /* 日期筛选：宽度收窄，日历图标跟着深色主题走 */
+  input.kw[type="date"] { min-width: 0; width: 142px; color-scheme: dark; cursor: pointer; }
+  input.kw[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; cursor: pointer; }
+  input.kw[type="date"]:hover::-webkit-calendar-picker-indicator { opacity: .95; }
+  .tag-ok { font-size: 10.5px; color: var(--accent-2); background: rgba(55, 214, 192, .1); border: 1px solid rgba(55, 214, 192, .3); border-radius: 999px; padding: 2px 8px; white-space: nowrap; flex: none; }
+  .td-tags .tag-pick { font-family: inherit; cursor: pointer; transition: .12s; }
+  .td-tags .tag-pick:hover { color: #eafffb; border-color: var(--accent-2); background: rgba(55, 214, 192, .2); }
+  .td-tags .tag-pick.on { color: #06211d; background: var(--accent-2); border-color: var(--accent-2); font-weight: 600; }
+  .tag-filter-chip { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 5px 0 10px;
+    border-radius: 8px; border: 1px solid rgba(55, 214, 192, .35); background: rgba(55, 214, 192, .1);
+    color: var(--accent-2); font-size: 11.5px; white-space: nowrap; }
+  .tag-filter-chip b { font-weight: 600; }
+  .td-date .date-pick { font: inherit; color: inherit; background: transparent; border: 0; padding: 0;
+    cursor: pointer; border-bottom: 1px dashed transparent; }
+  .td-date .date-pick:hover { color: var(--accent-2); border-bottom-color: var(--accent-2); }
+  .td-date .date-pick.on { color: #06211d; background: var(--accent-2); font-weight: 600;
+    border-radius: 4px; padding: 0 4px; border-bottom-color: transparent; }
+  .tag-filter-chip button { border: 0; background: transparent; color: inherit; font-size: 15px; line-height: 1;
+    cursor: pointer; padding: 0 4px; }
+  .tag-filter-chip button:hover { color: #fff; }
+  #btnDataFilters.on { color: var(--accent-2); border-color: rgba(55, 214, 192, .45); background: rgba(55, 214, 192, .12); }
+  .tag-off { font-size: 10.5px; color: var(--muted); background: rgba(255,255,255,.05); border: 1px solid var(--line-soft); border-radius: 999px; padding: 2px 8px; white-space: nowrap; flex: none; }
+  /* 「启用」列：只展示不响应点击（怕误触），绿勾 / 红叉、不带文字 */
+  .en-ico { font-size: 13px; font-weight: 700; line-height: 1; cursor: default; user-select: none; }
+  .en-ico.on { color: #2ec27e; }
+  .en-ico.off { color: var(--danger); }
+  /* 「查看」弹窗：上面友好展示，下面原始 JSON；JSON 区压矮一点，免得把上半段挤没 */
+  #mRow .rawdoc { max-height: 34vh; }
+  .tag-fail { font-size: 10.5px; color: var(--danger); background: rgba(244, 115, 111, .1); border: 1px solid rgba(244, 115, 111, .32); border-radius: 999px; padding: 2px 8px; white-space: nowrap; flex: none; }
+  /* 数据行「已处理」结果码：非 ok. 用淡红色，太长省略号，hover 由 title 显示完整 */
+  .tag-soft-err {
+    font-size: 10.5px; color: #e6a09d; background: rgba(244, 115, 111, .08);
+    border: 1px solid rgba(244, 115, 111, .28); border-radius: 999px; padding: 2px 8px;
+    white-space: nowrap; flex: 0 1 auto; min-width: 0; max-width: 160px;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  /* 表格单元格悬停复制：按钮浮在右端，不占排版 */
+  td.cp-cell { position: relative; padding-right: 24px !important; }
+  .cell-copy { position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+    width: 18px; height: 18px; padding: 0; border-radius: 4px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--line); background: var(--panel-3); color: var(--muted);
+    font-size: 10px; line-height: 1; opacity: 0; transition: .12s; }
+  td.cp-cell:hover .cell-copy { opacity: 1; }
+  .cell-copy:hover { color: var(--accent); border-color: var(--accent); background: var(--panel-2); }
+  .cell-copy:active { transform: translateY(-50%) scale(.92); }
+
+  /* 「可视化新建」下拉：列表 / 详情两条路 */
+  .newmenu-wrap { position: relative; display: inline-flex; }
+  .newmenu-wrap .caret { width: 13px; height: 13px; margin-left: -3px; opacity: .8; }
+  .newmenu {
+    position: absolute; right: 0; top: calc(100% + 7px); width: 250px; padding: 6px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 11px;
+    box-shadow: 0 16px 36px rgba(0, 0, 0, .45); z-index: 60;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .newmenu[hidden] { display: none; }
+  .newmenu a { display: block; padding: 8px 10px; border-radius: 8px; text-decoration: none; color: var(--text); }
+  .newmenu a b { display: block; font-size: 12.5px; font-weight: 600; }
+  .newmenu a span { display: block; font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+  .newmenu a:hover { background: var(--panel-2); }
+  .newmenu a:hover b { color: var(--accent); }
+
+  /* 配置行「运行」下拉：fixed 挂 body，避免被表格 .tw 的 overflow 裁掉 */
+  .run-caret { width: 12px; height: 12px; margin-left: 2px; opacity: .8; vertical-align: -2px; }
+  .runmenu {
+    position: fixed; min-width: 132px; padding: 5px; z-index: 70; display: none;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, .45); flex-direction: column; gap: 2px;
+  }
+  .runmenu.on { display: flex; }
+  .runmenu a { display: block; padding: 7px 10px; border-radius: 7px; text-decoration: none; color: var(--text); font-size: 12px; white-space: nowrap; }
+  .runmenu a:hover { background: var(--panel-2); color: var(--accent); }
+
+  /* 弹窗：代码创建 */
+  .modal { position: fixed; inset: 0; background: rgba(5, 8, 14, .6); display: none; align-items: center; justify-content: center; z-index: 60; }
+  .modal.on { display: flex; }
+  .mbox { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; width: min(860px, 94vw); max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; }
+  .mbox-h { padding: 13px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
+  .mbox-h h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  .mbox-b { flex: 1; overflow: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .mbox-f { padding: 11px 18px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; background: var(--panel-2); }
+  .mbox .field-label { font-size: 11px; color: var(--muted); }
+  .mbox textarea { width: 100%; min-height: 320px; resize: vertical; background: var(--bg-soft); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 11px 13px; font-family: var(--mono); font-size: 12px; line-height: 1.55; outline: none; tab-size: 4; }
+  /* 代码创建弹窗里有两个代码框，压低高度免得撑爆弹窗 */
+  #delGo:disabled, #delData:disabled { opacity: .45; cursor: not-allowed; }
+  /* 删除说明里的条数：灰正文里挖出来，一眼看到「要删多少」 */
+  .del-num {
+    display: inline-block; min-width: 26px; padding: 1px 7px; margin: 0 3px;
+    border-radius: 6px; background: rgba(55, 214, 192, .16);
+    border: 1px solid rgba(55, 214, 192, .34);
+    color: var(--accent-2); font-family: var(--mono); font-size: 13px;
+    font-weight: 700; line-height: 18px; text-align: center; vertical-align: 1px;
+  }
+  .mbox textarea:focus { border-color: var(--accent); }
+  .m-hint { font-size: 11px; color: var(--muted); line-height: 1.6; }
+  .m-hint code { font-family: var(--mono); color: #93a6c9; }
+
+  /* 详情弹窗：字段名/值两列 */
+  .d-sec { display: flex; align-items: center; gap: 8px; font-size: 10.5px; color: var(--muted);
+    letter-spacing: .3px; margin: 2px 0 -4px; }
+  .d-sec::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  .d-count { color: var(--accent-2); background: rgba(55, 214, 192, .1); border-radius: 999px; padding: 0 7px; }
+  .d-dl { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 7px 14px; margin: 0; align-items: start; }
+  .d-dl dt { font-size: 11.5px; color: var(--muted); padding-top: 2px; word-break: break-all; }
+  .d-dl dd { margin: 0; display: flex; align-items: flex-start; gap: 8px; min-width: 0;
+    font-size: 12.5px; line-height: 1.55; color: var(--text); }
+  .d-dl .d-val { flex: 1; min-width: 0; word-break: break-word; }
+  /* HTML 字段（content）：上面一排「渲染 / 源码」，默认渲染 */
+  /* _id：查配置/查数据时复制这个比复制 JSON 频繁，放在标题右边做成可点的小牌子 */
+  .id-chip { font-family: var(--mono); font-size: 11px; line-height: 1; padding: 5px 10px;
+    color: var(--accent-2); background: rgba(55, 214, 192, .09);
+    border: 1px solid rgba(55, 214, 192, .3); border-radius: 999px; cursor: pointer; }
+  .id-chip:hover { background: rgba(55, 214, 192, .17); }
+  .id-chip:active { transform: translateY(1px); }
+
+  .d-html { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+  .d-html-bar { display: flex; gap: 4px; }
+  .d-seg { font: inherit; font-size: 11px; line-height: 1; padding: 4px 10px; cursor: pointer;
+    border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); }
+  .d-seg:hover { color: var(--text); }
+  .d-seg.on { color: var(--accent); border-color: var(--accent); background: rgba(109, 140, 255, .1); }
+  .d-html-frame { width: 100%; min-height: 40px; border: 1px solid var(--line);
+    border-radius: 8px; background: #fff; }
+  .d-dl .d-val a { color: var(--accent); text-decoration: none; word-break: break-all; }
+  .d-dl .d-val a:hover { text-decoration: underline; }
+  .d-empty { color: var(--muted); }
+  .d-long { margin: 0; max-height: 200px; overflow: auto; background: var(--bg-soft);
+    border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px;
+    font-family: var(--mono); font-size: 11.5px; line-height: 1.55; color: #b8c4da;
+    white-space: pre-wrap; word-break: break-word; }
+  .d-copy { flex: none; width: 20px; height: 20px; padding: 0; border-radius: 5px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel-2); color: var(--muted);
+    font-size: 10px; line-height: 1; opacity: 0; transition: .15s; }
+  .d-dl dd:hover .d-copy { opacity: 1; }
+  .d-copy:hover { color: var(--accent); border-color: var(--accent); }
+  .d-raw summary { cursor: pointer; font-size: 11.5px; color: var(--muted); padding: 5px 0; user-select: none; }
+  .d-raw summary:hover { color: var(--text-2); }
+  .d-raw pre { max-height: 260px; margin-top: 4px; }
+  /* 「查看」弹窗里那行「原始 JSON」：跟上面的 .d-sec 一个观感，但可点开 */
+  #mRow .d-raw { margin-top: 10px; }
+  #mRow .d-raw summary { display: flex; align-items: center; gap: 8px; font-size: 10.5px;
+    letter-spacing: .06em; text-transform: uppercase; padding: 0 0 4px; }
+  #mRow .d-raw summary::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+
+  .toast { position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 7px; z-index: 99; }
+  .tmsg { background: var(--panel-3); color: var(--text); padding: 9px 14px; border-radius: 9px; font-size: 12.5px; border: 1px solid var(--line); border-left: 3px solid var(--accent-2); }
+
+  /* ── 采集趋势 ── */
+  .trend-tab { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
+    border-radius: 9px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text-2);
+    font-family: inherit; font-size: 12px; font-weight: 550; cursor: pointer; transition: .15s; white-space: nowrap; }
+  .trend-tab svg { width: 14px; height: 14px; }
+  .trend-tab:hover { color: var(--text); border-color: #33405a; background: var(--panel-3); }
+  .trend-tab.on { color: var(--accent); border-color: rgba(109, 140, 255, .55); background: rgba(109, 140, 255, .12); }
+  .trend-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .trend-bar input[type="date"] { width: 150px; min-width: 0; color-scheme: dark; }
+  .trend-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 14px; }
+  .trend-card { border: 1px solid var(--line-soft); border-radius: 12px; background: rgba(255, 255, 255, .012); overflow: hidden; }
+  .trend-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line-soft); }
+  .trend-ico { width: 34px; height: 34px; flex: none; border-radius: 9px; display: grid; place-items: center; }
+  .trend-ico svg { width: 17px; height: 17px; }
+  .trend-ico.cfg { color: #9db0ff; background: rgba(109, 140, 255, .14); border: 1px solid rgba(109, 140, 255, .28); }
+  .trend-ico.dat { color: var(--accent-2); background: rgba(55, 214, 192, .12); border: 1px solid rgba(55, 214, 192, .28); }
+  .trend-ico.det { color: #c084fc; background: rgba(192, 132, 252, .12); border: 1px solid rgba(192, 132, 252, .28); }
+  .trend-ico.pub { color: #38bdf8; background: rgba(56, 189, 248, .12); border: 1px solid rgba(56, 189, 248, .28); }
+  .trend-title { font-size: 13px; font-weight: 600; color: var(--text); }
+  .trend-sub { margin-top: 2px; font-size: 11px; color: var(--muted); }
+  .trend-chart { width: 100%; height: 260px; }
+  @media (max-width: 1100px) { .trend-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 6.5C4 4.6 7.6 3 12 3s8 1.6 8 3.5S16.4 10 12 10 4 8.4 4 6.5Z"/>
+          <path d="M4 6.5v11C4 19.4 7.6 21 12 21s8-1.6 8-3.5v-11"/>
+          <path d="M4 12c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>SpiderForge</h1>
+        <p>工作台 · 管理采集配置与入库数据</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="pill"><span class="dot"></span><span>配置 <b id="hCodes">-</b> · 列表 <b id="hRows" style="font-family:var(--mono)">-</b> · 详情 <b id="hDetails" style="font-family:var(--mono)">-</b></span></div>
+      <div class="newmenu-wrap">
+        <button class="btn ghost" id="btnDocMenu" aria-haspopup="true" aria-expanded="false"
+                title="项目文档：使用说明（README.md）/ 技术细节（DETAIL.md）">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5v-16Z"/><path d="M8 7h8"/><path d="M8 11h6"/></svg>
+          项目文档
+          <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="newmenu" id="docMenu" role="menu" hidden>
+          <a role="menuitem" href="/readme" target="_blank" rel="noopener">
+            <b>使用说明</b>
+            <span>README.md · 项目定位、核心流程与前端导览</span>
+          </a>
+          <a role="menuitem" href="/readme?doc=detail" target="_blank" rel="noopener">
+            <b>技术细节</b>
+            <span>DETAIL.md · 接口、配置、原理与排错手册</span>
+          </a>
+        </div>
+      </div>
+      <a class="btn ghost" href="/docs" target="_blank" rel="noopener" style="text-decoration:none"
+         title="FastAPI 自动生成的接口文档（Swagger UI）：页面用的接口都能在这里直接调">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 9-3 3 3 3"/><path d="m16 9 3 3-3 3"/><path d="M13.5 6 10.5 18"/></svg>
+        接口文档
+      </a>
+      <button class="btn ghost" id="btnBareEditor"
+        title="打开编辑页：粘贴列表或详情代码，跑通后保存（顶部可切类型）"
+        onclick="window.open('/editor', '_blank')">代码运行</button>
+      <div class="newmenu-wrap">
+        <button class="btn primary" id="btnNewVisual" aria-haspopup="true" aria-expanded="false"
+                title="可视化点选生成采集代码：可建列表页或详情页">
+          + 可视化新建
+          <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="newmenu" id="newMenu" role="menu" hidden>
+          <a role="menuitem" href="/list" target="_blank" rel="noopener">
+            <b>列表采集</b>
+            <span>分页列表：锚定容器 + 字段，支持四种翻页</span>
+          </a>
+          <a role="menuitem" href="/detail" target="_blank" rel="noopener">
+            <b>详情采集</b>
+            <span>一个地址一条记录：整页 XPath，不翻页</span>
+          </a>
+        </div>
+      </div>
+      <button class="btn ghost" id="btnLogout" title="退出登录：清掉服务端会话并回到登录页">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 12H4"/><path d="m8 8-4 4 4 4"/><path d="M10 4h8a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-8"/></svg>
+        退出
+      </button>
+    </div>
+  </header>
+
+  <main class="home">
+
+    <div class="h-row seg-bar">
+      <button class="trend-tab on" id="btnTrend" onclick="openTrend()"
+        title="按天查看配置新增 / 列表入库 / 详情入库趋势">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 4-5 3 3 4-6"/>
+          <circle cx="7" cy="15" r="1.2" fill="currentColor" stroke="none"/><circle cx="11" cy="10" r="1.2" fill="currentColor" stroke="none"/><circle cx="14" cy="13" r="1.2" fill="currentColor" stroke="none"/><circle cx="18" cy="7" r="1.2" fill="currentColor" stroke="none"/>
+        </svg>采集趋势
+      </button>
+      <div class="seg seg-sm" id="tabSeg">
+        <button class="seg-item" data-v="codes">配置信息</button>
+        <button class="seg-item" data-v="data">采集数据</button>
+      </div>
+      <div class="spacer" style="flex:1"></div>
+      <span class="h-stats" id="tabStat">-</span>
+      <button class="btn ghost sm" id="btnResetFilters" onclick="resetFilters()"
+        title="清空搜索框与所有筛选条件（含标签筛选），页码回到第 1 页（恢复到默认状态）">刷新</button>
+    </div>
+
+    <!-- ① 配置信息 -->
+    <section class="card" id="v-codes" hidden>
+      <div class="h-row" style="padding:10px 14px; border-bottom:1px solid var(--line)">
+        <input class="kw" id="codeSearch" placeholder="搜索名称 / 标签 / 备注 / URL / _id..." title="名称、标签、备注、配置 URL 为模糊匹配（包含即可）；_id 需完整输入（精确匹配）" oninput="debounceCodes()">
+        <span class="tag-filter-chip" id="codeTagFilter" hidden>标签包含：<b id="codeTagText"></b>
+          <button type="button" onclick="clearTagFilter()" title="清除标签筛选">×</button></span>
+        <span class="tag-filter-chip" id="codeDateChip" hidden><b id="codeDateText"></b>
+          <button type="button" onclick="clearCodeDateFilter()" title="清除日期筛选">×</button></span>
+        <div class="spacer" style="flex:1"></div>
+        <button class="btn ghost sm" onclick="exportCodes()"
+          title="导出勾选的配置（CSV，含代码正文 / 注入规则 / 配置快照）">导出</button>
+        <button class="btn ghost sm" onclick="pickImportFile()"
+          title="从导出的 CSV 恢复配置（同名覆盖）">导入</button>
+        <input type="file" id="importFile" accept=".csv,text/csv" hidden onchange="onImportFile(this)">
+        <span class="td-muted">每页</span>
+        <select class="mini" id="codePageSize" onchange="changeCodeSize()">
+          <option selected>30</option><option>50</option><option>100</option>
+        </select>
+      </div>
+      <div class="tw">
+        <table>
+          <thead><tr><th style="width:46px">#</th><th style="width:280px">名称</th>
+            <th style="width:150px">标签</th><th style="width:190px">备注</th>
+            <th style="width:86px">数据条数</th>
+            <th style="width:58px">启用</th>
+            <th style="width:170px" title="列表入库成功时由平台写入（没跑过显示 -）">上一次成功运行</th>
+            <th style="width:150px" title="按采集间隔自动算出；到点后下一轮批量运行会执行">下一次运行</th>
+            <th style="width:150px">更新时间</th><th style="width:210px">操作</th></tr></thead>
+          <tbody id="codesBody"></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <span id="codesPagerInfo">-</span>
+        <div class="spacer"></div>
+        <button class="btn ghost sm" onclick="codeGoFirst()" title="第一页" aria-label="第一页"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2.2v14H6z"/><path d="M19 5v14l-9-7z"/></svg></button>
+        <button class="btn ghost sm" onclick="codePage(-1)" title="上一页">◀</button>
+        <span class="pn" id="codesPageNo">1</span>
+        <button class="btn ghost sm" onclick="codePage(1)" title="下一页">▶</button>
+        <button class="btn ghost sm" onclick="codeGoLast()" title="最后一页" aria-label="最后一页"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.8 5H18v14h-2.2z"/><path d="M5 5v14l9-7z"/></svg></button>
+      </div>
+    </section>
+
+    <!-- ② 采集数据（一条 url 一行：列表 + 详情都在同一条文档里） -->
+    <section class="card" id="v-data" hidden>
+      <div class="h-row" style="padding:10px 14px; border-bottom:1px solid var(--line)">
+        <input class="kw" id="dataSearch" placeholder="搜索标题 / URL / _id..."
+          title="标题模糊匹配；URL / _id 需完整输入（精确匹配）" oninput="debounceData()">
+        <button class="btn ghost sm" id="btnDataFilters" type="button" onclick="toggleDataFilters()"
+          title="展开 / 收起筛选条件（所属配置、处理状态、状态码）">筛选</button>
+        <span id="dataFilterBox" style="display:none; gap:10px; align-items:center">
+          <select class="mini" id="dataCodeFilter" onchange="loadData(0)"><option value="">全部配置</option></select>
+          <select class="mini" id="dataHandled" onchange="loadData(0)">
+            <option value="">全部处理状态</option>
+            <option value="0">未处理</option>
+            <option value="1">已处理</option>
+            <option value="abnormal">异常（非 ok.）</option>
+          </select>
+          <input class="kw" id="dataStatus" placeholder="状态码（如 ok. / skip:domain）" style="min-width:190px"
+                 onkeydown="if(event.key==='Enter')loadData(0)">
+        </span>
+        <span class="tag-filter-chip" id="dataPubChip" hidden>发布时间：<b id="dataPubText"></b>
+          <button type="button" onclick="clearDateFilter('publish')" title="清除发布时间筛选">×</button></span>
+        <span class="tag-filter-chip" id="dataInChip" hidden>入库时间：<b id="dataInText"></b>
+          <button type="button" onclick="clearDateFilter('in')" title="清除入库时间筛选">×</button></span>
+        <span class="tag-filter-chip" id="dataDetailChip" hidden>详情时间：<b id="dataDetailText"></b>
+          <button type="button" onclick="clearDateFilter('detail')" title="清除详情时间筛选">×</button></span>
+        <div class="spacer" style="flex:1"></div>
+        <span class="td-muted">每页</span>
+        <select class="mini" id="dataPageSize" onchange="changeDataSize()">
+          <option selected>30</option><option>50</option><option>100</option>
+        </select>
+      </div>
+      <div class="tw">
+        <table>
+          <thead><tr><th style="width:46px">#</th><th>标题</th>
+            <th style="width:158px">所属配置</th>
+            <th style="width:128px">发布时间</th>
+            <th style="width:150px">入库时间</th><th style="width:200px">操作</th></tr></thead>
+          <tbody id="dataBody"></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <span id="dataPagerInfo">-</span>
+        <div class="spacer"></div>
+        <button class="btn ghost sm" onclick="dataGoFirst()" title="第一页" aria-label="第一页"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2.2v14H6z"/><path d="M19 5v14l-9-7z"/></svg></button>
+        <button class="btn ghost sm" onclick="dataPage(-1)" title="上一页">◀</button>
+        <span class="pn" id="dataPageNo">1</span>
+        <button class="btn ghost sm" onclick="dataPage(1)" title="下一页">▶</button>
+        <button class="btn ghost sm" onclick="dataGoLast()" title="最后一页" aria-label="最后一页"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.8 5H18v14h-2.2z"/><path d="M5 5v14l9-7z"/></svg></button>
+      </div>
+    </section>
+
+    <!-- ③ 采集趋势（按天：配置新增 / 列表入库 / 详情入库） -->
+    <section class="card" id="v-trend">
+      <div class="trend-bar">
+        <span class="td-muted" style="font-weight:600">基准日期</span>
+        <input class="kw" id="trendBaseDate" type="date" onchange="loadTrend()" title="趋势统计的最后一天（往前 30 天）">
+        <span class="td-muted" id="trendRangeHint">展示该日期往前 30 天</span>
+        <div class="spacer" style="flex:1"></div>
+        <span class="td-muted" id="trendSummary">-</span>
+        <button class="btn ghost sm" onclick="resetTrend()"
+          title="基准日期重置为今天并刷新趋势">刷新</button>
+      </div>
+      <div class="trend-grid">
+        <div class="trend-card">
+          <div class="trend-head">
+            <div class="trend-ico cfg">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 16v-4"/><path d="M12 16V8"/><path d="M16 16v-6"/>
+              </svg>
+            </div>
+            <div><div class="trend-title">配置新增趋势</div><div class="trend-sub">sf_codes 按 created_at 统计每天新增配置数</div></div>
+          </div>
+          <div class="trend-chart" id="trendCfgChart"></div>
+        </div>
+        <div class="trend-card">
+          <div class="trend-head">
+            <div class="trend-ico dat">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 18 9 12l3 3 4-6 4 5"/><path d="M4 4v16h16"/>
+              </svg>
+            </div>
+            <div><div class="trend-title">列表入库趋势</div><div class="trend-sub">带列表数据的行按 created_at 统计每天入库数</div></div>
+          </div>
+          <div class="trend-chart" id="trendListChart"></div>
+        </div>
+        <div class="trend-card">
+          <div class="trend-head">
+            <div class="trend-ico det">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="8"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/>
+              </svg>
+            </div>
+            <div><div class="trend-title">详情入库趋势</div><div class="trend-sub">详情处理成功的行按 detail_at 统计每天处理数</div></div>
+          </div>
+          <div class="trend-chart" id="trendDetailChart"></div>
+        </div>
+        <div class="trend-card">
+          <div class="trend-head">
+            <div class="trend-ico pub">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 12h16"/><path d="m13 5 7 7-7 7"/>
+              </svg>
+            </div>
+            <div><div class="trend-title">每日发布趋势</div><div class="trend-sub">带列表数据的行按 payload_list.date_ts 统计每天发布数</div></div>
+          </div>
+          <div class="trend-chart" id="trendPublishChart"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal" id="mDel">
+  <div class="mbox">
+    <div class="mbox-h"><h3>删除配置</h3><div class="spacer" style="flex:1"></div>
+      <button class="btn ghost sm" onclick="closeDelModal()">关闭</button></div>
+    <div class="mbox-b">
+      <p class="m-hint" style="margin-top:0" id="delWhat"></p>
+      <label class="field-label" id="delLabel">确认要删除吗？</label>
+      <input class="kw" id="delInput" placeholder="输入配置名称" autocomplete="off" spellcheck="false"
+             oninput="checkDelInput()">
+    </div>
+    <div class="mbox-f">
+      <button class="btn ghost" onclick="closeDelModal()">取消</button>
+      <button class="btn" id="delData" onclick="doDeleteData()" disabled
+              style="color:var(--danger);border-color:var(--danger)">删除数据</button>
+      <button class="btn primary" id="delGo" onclick="doDelete()" disabled
+              style="background:var(--danger);border-color:var(--danger)">删除全部</button>
+    </div>
+  </div>
+</div>
+
+<!-- 数据行的「查看」：上 = 阅读友好，下 = 原始 JSON（全只读） -->
+<div class="modal" id="mRow">
+  <div class="mbox wide">
+    <div class="mbox-h"><h3 id="rowTitle">查看</h3>
+      <button class="id-chip" id="rowIdChip" hidden title="点击复制完整 _id"></button>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn ghost sm" onclick="copyRowDoc()">复制 JSON</button>
+      <button class="btn ghost sm" onclick="closeRowDoc()">关闭</button></div>
+    <div class="mbox-b">
+      <div id="rowFriendly"></div>
+      <details class="d-raw" id="rowRawBox">
+        <summary>原始 JSON · <span id="rowIndex">-</span></summary>
+        <pre class="rawdoc" id="rowBody"></pre>
+      </details>
+    </div>
+  </div>
+</div>
+
+<!-- 原始文档（ES 里存了什么，一眼看全） -->
+<div class="modal" id="mDoc">
+  <div class="mbox wide">
+    <div class="mbox-h"><h3 id="docTitle">配置原文</h3>
+      <button class="id-chip" id="docIdChip" hidden title="点击复制完整 _id"></button>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn ghost sm" onclick="copyDoc()">复制 JSON</button>
+      <button class="btn ghost sm" onclick="closeDoc()">关闭</button></div>
+    <div class="mbox-b">
+      <p class="doc-hint" id="docHint">表格里能改 <code>config_list</code> / <code>config_detail</code> / 代码 / 注入规则（直接粘贴就行）；
+        <code>interval</code> 是采集间隔（秒，60 ~ 2592000，默认 3600）；<code>next_run_at</code> 由平台按间隔自动维护（只读）。
+        <code>id</code>、<code>name</code>、时间戳只读 —— 名称是主键，改名等于新建一份。</p>
+      <table class="doc-table">
+        <thead><tr><th>字段</th><th>值</th><th>长度</th></tr></thead>
+        <tbody id="docRows"></tbody>
+      </table>
+      <div class="doc-actions">
+        <button class="btn primary sm" id="docSave" onclick="saveDoc()" disabled>保存修改</button>
+        <span class="doc-tip" id="docTip"></span>
+      </div>
+      <details class="doc-raw"><summary>原始 JSON（只读）</summary>
+        <pre class="rawdoc" id="docBody"></pre></details>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="mExport">
+  <div class="mbox" style="width:min(620px, 92vw)">
+    <div class="mbox-h"><h3>导出配置</h3><div class="spacer" style="flex:1"></div>
+      <button class="btn ghost sm" onclick="closeExport()">关闭</button></div>
+    <div class="mbox-b">
+      <p class="doc-hint" style="margin:0 0 10px">勾选要导出的配置（默认全选）。
+        文件是 CSV（UTF-8 带 BOM），含代码正文、注入规则和配置快照。</p>
+      <p class="doc-hint" style="margin:-4px 0 10px;color:var(--warn)">注意：不要用 Excel / WPS 打开后直接保存再导入——
+        部分表格软件会转码，把 <code>✔</code> 等特殊字符变成 <code>?</code>（例如 <code>print('all done ✔')</code> 变成 <code>print('all done ?')</code>）。
+        如需修改请用文本编辑器编辑 CSV，或直接回编辑页改。</p>
+      <div class="h-row" style="margin-bottom:8px">
+        <input class="kw" id="expSearch" placeholder="筛选名称..." oninput="renderExportList()">
+        <label class="td-muted" style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="checkbox" id="expAll" onchange="toggleExportAll(this.checked)">全选
+        </label>
+        <div class="spacer" style="flex:1"></div>
+        <span class="td-muted" id="expInfo">-</span>
+      </div>
+      <div id="expList" class="exp-list"></div>
+    </div>
+    <div class="mbox-f">
+      <button class="btn ghost" onclick="closeExport()">取消</button>
+      <button class="btn primary" id="expOk" onclick="doExport()" disabled>导出</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="mConfirm">
+  <div class="mbox" style="width:min(560px, 92vw)">
+    <div class="mbox-h"><h3 id="cfTitle">确认</h3></div>
+    <div class="mbox-b">
+      <p class="doc-hint" id="cfBody" style="white-space:pre-line; margin:0"></p>
+    </div>
+    <div class="mbox-f">
+      <button class="btn ghost" onclick="closeConfirm(false)">取消</button>
+      <button class="btn primary" id="cfOk" onclick="closeConfirm(true)">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="mImport">
+  <div class="mbox">
+    <div class="mbox-h"><h3>导入结果</h3><div class="spacer" style="flex:1"></div>
+      <button class="btn ghost sm" onclick="$('#mImport').classList.remove('on')">关闭</button></div>
+    <div class="mbox-b">
+      <p class="doc-hint" id="impSum"></p>
+      <div id="impList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- 配置行「运行」下拉：列表 / 详情两个 editor（fixed 定位，不跟表格滚动） -->
+<div class="runmenu" id="runMenu" role="menu">
+  <a id="runMenuList" role="menuitem" target="_blank" rel="noopener">列表编辑页</a>
+  <a id="runMenuDetail" role="menuitem" target="_blank" rel="noopener">详情编辑页</a>
+</div>
+
+<script src="/static/vendor/echarts/echarts.min.js"></script>
+<script src="/static/auth.js"></script>
+<script src="/static/clearable.js"></script>
+<script src="/static/esstatus.js"></script>
+<script src="/static/copycell.js"></script>
+<script>
+const $ = (sel) => document.querySelector(sel[0] === '#' || sel[0] === '.' ? sel : '#' + sel);
+const $$ = (sel) => document.querySelectorAll(sel);
+// 名称是配置主键（sha256），前端先拦一道，规则与后端 codes/codes_class.py 一致
+const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const nf = n => (n == null ? '-' : Number(n).toLocaleString());
+const pf = (off, limit, total) => `第 ${Math.floor(off/limit)+1} / ${Math.max(1, Math.ceil(total/limit))} 页 · ${nf(total)} 条`;
+
+let codes = [], codeOffset = 0, codeLimit = 30, codeTotal = 0, curTab = 'trend';
+let dataOffset = 0, dataLimit = 30, dataTotal = 0, dataStats = null;
+let dataPubDate = '', dataInDate = '', dataDetailDate = '';   // 发布时间 / 入库时间 / 详情时间筛选
+let tagFilter = '';
+let codeDate = {field: '', day: ''};   // 配置页日期筛选（created_at / updated_at / last_run_at）
+let tCodes, tData;
+
+async function api(path, opt) {
+  // no-store：采集数据会变，别让浏览器拿缓存糊弄人
+  const r = await fetch(path, Object.assign({cache: 'no-store'}, opt));
+  if (!r.ok) {
+    let msg = 'HTTP ' + r.status;
+    try { const j = await r.json(); msg = j.detail || msg; } catch (e) {}
+    const err = new Error(msg);
+    err.status = r.status;
+    err.esDown = r.status === 503;      // 503 = 后端在跑但 ES 连不上
+    // 立刻把右下角提示条弹出来，别等下一轮轮询
+    if (err.esDown && window.esStatus) window.esStatus.check(true);
+    throw err;
+  }
+  return r.json();
+}
+function toast(msg) {
+  const d = document.createElement('div'); d.className='tmsg'; d.textContent=msg;
+  $('toast').appendChild(d); setTimeout(()=>d.remove(), 2600);
+}
+const debounceCodes = () => { clearTimeout(tCodes); tCodes = setTimeout(()=>loadCodes(0), 350); };
+const debounceData = () => { clearTimeout(tData); tData = setTimeout(()=>loadData(0), 350); };
+
+function switchTab(v) {
+  curTab = v;
+  $('#btnTrend').classList.remove('on');
+  $$('#tabSeg .seg-item').forEach(t => t.classList.toggle('active', t.dataset.v === v));
+  $('#v-codes').hidden = v !== 'codes';
+  $('#v-data').hidden = v !== 'data';
+  $('#v-trend').hidden = true;
+  if (v === 'data') loadData(dataOffset);
+  updateStat();
+}
+function updateStat() {
+  // 采集趋势页自带基准日期 / 汇总 / 刷新，顶栏这一组不再重复显示
+  const onTrend = curTab === 'trend';
+  $('#tabStat').hidden = onTrend;
+  $('#btnResetFilters').hidden = onTrend;
+  if (curTab === 'codes') $('tabStat').textContent = `共 ${nf(codeTotal)} 份配置`;
+  else if (curTab === 'data') {
+    $('tabStat').innerHTML = dataStats
+      ? dataStatHtml()
+      : esc(`共 ${nf(dataTotal)} 条数据`);
+  }
+  else if (trendData) {
+    const t = trendData.totals;
+    $('tabStat').textContent = `近 ${trendData.days} 天 · 配置 +${nf(t.configs)} · 列表 +${nf(t.lists)} · 详情 +${nf(t.details)}`;
+  } else $('tabStat').textContent = '采集趋势';
+}
+
+/* ── 数据页顶栏统计：数字可点，数量为 0 的项不显示（总数始终显示） ── */
+function activeDataFilterKind() {
+  const h = $('#dataHandled').value;
+  const st = ($('#dataStatus').value || '').trim();
+  const other = ($('#dataSearch').value || '').trim()
+    || $('#dataCodeFilter').value || dataPubDate || dataInDate || dataDetailDate;
+  if (other) return '';
+  if (h === '1' && st === 'ok.') return 'ok';
+  if (h === 'abnormal' && !st) return 'abnormal';
+  if (h === '1' && !st) return 'handled';
+  if (h === '0' && !st) return 'unhandled';
+  if (!h && !st) return 'total';
+  return '';
+}
+
+function dataStatHtml() {
+  const s = dataStats;
+  const active = activeDataFilterKind();
+  const btn = (kind, text, tip) => `<button type="button" class="stat-link${active === kind ? ' on' : ''}"`
+    + ` data-kind="${kind}" title="${tip}" onclick="filterData('${kind}')">${text}</button>`;
+  const parts = [btn('total', `共 ${nf(dataTotal)} 条数据`, '点击查看全部数据（清空数据页筛选）')];
+  const add = (kind, n, suffix, tip) => {
+    if (n > 0) parts.push(btn(kind, `${nf(n)}${suffix}`, tip));
+  };
+  add('handled', s.handled, '条已处理', '点击只看已处理的数据');
+  add('unhandled', s.unhandled, '条未处理', '点击只看未处理的数据');
+  add('ok', s.ok, '条 ok.', '点击只看 detail_status=ok. 的数据');
+  add('abnormal', s.abnormal, '条异常', '点击只看异常：已处理且 detail_status 非 ok.');
+  return parts.join('<span class="stat-sep"> · </span>');
+}
+
+/* 日期筛选：点表格里的年月日触发（发布时间 → publish_date，入库时间 → date），再点同一个取消 */
+function dayOf(s) {
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(s || '').trim());
+  return m ? m[1] : '';
+}
+function dateCellHtml(value, kind) {
+  const raw = String(value || '').trim();
+  if (!raw) return '<span class="td-muted">-</span>';
+  const day = dayOf(raw);
+  if (!day) return esc(raw);
+  const cur = kind === 'publish' ? dataPubDate : dataInDate;
+  const label = kind === 'publish' ? '发布时间' : '入库时间';
+  const rest = raw.slice(day.length);
+  return `<button type="button" class="date-pick${cur === day ? ' on' : ''}" data-day="${day}"`
+    + ` data-kind="${kind}" title="点击按${label} ${day} 筛选（再点取消）"`
+    + ` onclick="toggleDateFilter(this.dataset.kind, this.dataset.day)">${esc(day)}</button>${esc(rest)}`;
+}
+function syncDateChips() {
+  const set = (chip, text, val) => {
+    const el = $(chip);
+    if (!el) return;
+    el.hidden = !val;
+    $(text).textContent = val || '';
+  };
+  set('#dataPubChip', '#dataPubText', dataPubDate);
+  set('#dataInChip', '#dataInText', dataInDate);
+  set('#dataDetailChip', '#dataDetailText', dataDetailDate);
+}
+function toggleDateFilter(kind, day) {
+  if (!day) return;
+  if (kind === 'publish') dataPubDate = dataPubDate === day ? '' : day;
+  else dataInDate = dataInDate === day ? '' : day;
+  dataOffset = 0;
+  loadData(0);
+}
+function clearDateFilter(kind) {
+  if (kind === 'publish') dataPubDate = '';
+  else if (kind === 'detail') dataDetailDate = '';
+  else dataInDate = '';
+  dataOffset = 0;
+  loadData(0);
+}
+
+/* 数据页筛选条件默认收起，点「筛选」按钮触发显示；有生效条件时按钮高亮并显示数量 */
+let dataFiltersOpen = false;
+function activeDataFilterCount() {
+  let n = 0;
+  if ($('#dataCodeFilter').value) n++;
+  if ($('#dataHandled').value) n++;
+  if (($('#dataStatus').value || '').trim()) n++;
+  return n;
+}
+function syncDataFilterBtn() {
+  const btn = $('#btnDataFilters');
+  if (!btn) return;
+  const n = activeDataFilterCount();
+  btn.textContent = n ? `筛选 (${n})` : '筛选';
+  btn.classList.toggle('on', n > 0);
+  btn.title = n
+    ? `当前生效 ${n} 个筛选条件（点击展开 / 收起）`
+    : '展开 / 收起筛选条件（所属配置、处理状态、状态码）';
+}
+function toggleDataFilters(force) {
+  dataFiltersOpen = (typeof force === 'boolean') ? force : !dataFiltersOpen;
+  $('#dataFilterBox').style.display = dataFiltersOpen ? 'inline-flex' : 'none';
+  syncDataFilterBtn();
+}
+
+function filterData(kind) {
+  const h = $('#dataHandled');
+  const st = $('#dataStatus');
+  if (kind === 'total') {
+    $('#dataSearch').value = '';
+    $('#dataCodeFilter').value = '';
+    dataPubDate = '';
+    dataInDate = '';
+    dataDetailDate = '';
+    h.value = '';
+    st.value = '';
+  } else if (kind === 'handled') {
+    h.value = '1';
+    st.value = '';
+  } else if (kind === 'unhandled') {
+    h.value = '0';
+    st.value = '';
+  } else if (kind === 'ok') {
+    h.value = '1';
+    st.value = 'ok.';
+  } else if (kind === 'abnormal') {
+    h.value = 'abnormal';
+    st.value = '';
+  }
+  toggleDataFilters(kind !== 'total');
+  dataOffset = 0;
+  if (window.clearableSync) window.clearableSync();
+  loadData(0);
+}
+
+/* ── ③ 采集趋势 ── */
+let trendCfgChart = null, trendListChart = null, trendDetailChart = null, trendPublishChart = null, trendData = null;
+
+function trendTooltip(params) {
+  if (!params || !params.length) return '';
+  const idx = params[0].dataIndex;
+  const full = (trendData && trendData.dates && trendData.dates[idx]) || params[0].axisValue;
+  let html = `<div style="font-weight:600;margin-bottom:3px">${esc(full)}</div>`;
+  params.forEach((item) => {
+    html += '<div style="display:flex;align-items:center;gap:6px;margin-top:2px">'
+      + `${item.marker}<span style="color:#aab4c8">${esc(item.seriesName)}</span>`
+      + `<span style="flex:1;min-width:18px"></span><b>${nf(item.value)}</b></div>`;
+  });
+  html += '<div style="color:#6f7b92;font-size:11px;margin-top:5px">点击有数值的节点 → 按这一天筛选</div>';
+  return html;
+}
+
+function trendOption(dates, series, showLegend) {
+  return {
+    animationDuration: 350,
+    backgroundColor: 'transparent',
+    tooltip: {
+      trigger: 'axis', confine: true, backgroundColor: '#151a26',
+      borderColor: '#2d364b', textStyle: {color: '#e7ecf6', fontSize: 12},
+      axisPointer: {type: 'line', lineStyle: {color: '#39445c', type: 'dashed'}},
+      formatter: trendTooltip,
+    },
+    legend: showLegend ? {
+      top: 4, right: 12, textStyle: {color: '#aab4c8', fontSize: 11},
+      itemWidth: 14, itemHeight: 8, itemGap: 14,
+      data: series.map((s) => s.name),
+    } : undefined,
+    grid: {left: 46, right: 20, top: showLegend ? 34 : 18, bottom: 48},
+    xAxis: {
+      type: 'category', boundaryGap: false, data: dates.map((d) => d.slice(5)),
+      axisLine: {lineStyle: {color: '#232a3a'}}, axisTick: {show: false},
+      axisLabel: {color: '#6f7b92', fontSize: 10, rotate: 45, interval: 0, margin: 10},
+    },
+    yAxis: {
+      type: 'value', minInterval: 1,
+      axisLabel: {color: '#6f7b92', fontSize: 10,
+        formatter: (v) => (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : v)},
+      splitLine: {lineStyle: {color: '#1b2130'}},
+    },
+    series: series.map((s) => ({
+      name: s.name, type: 'line', data: s.data, smooth: 0.25, symbol: 'circle', symbolSize: 5,
+      showSymbol: true, emphasis: {scale: 2.4}, cursor: 'pointer', triggerLineEvent: true,
+      lineStyle: {color: s.color, width: 2}, itemStyle: {color: s.color},
+      areaStyle: {color: s.area},
+    })),
+  };
+}
+
+/* 点趋势图节点 → 按那一天筛选并跳到对应列表（0 的节点不跳） */
+function bindTrendChartClicks() {
+  const bind = (chart, handler) => {
+    if (!chart || chart.__sfClickBound) return;
+    chart.__sfClickBound = true;
+    chart.on('click', (params) => {
+      if (!params || params.componentType !== 'series') return;
+      if (!(Number(params.value) > 0)) return;
+      const day = (trendData && trendData.dates && trendData.dates[params.dataIndex]) || '';
+      if (day) handler(params, day);
+    });
+  };
+  // 每张图一条线、各自独立纵轴：配置新增 → 更新时间；列表入库 → 入库时间；
+  // 详情入库 → 详情时间(detail_at)；每日发布 → 发布时间(date_ts)
+  bind(trendCfgChart, (_p, day) => gotoCodesDate('updated_at', day));
+  bind(trendListChart, (_p, day) => gotoDataDate('in', day));
+  bind(trendDetailChart, (_p, day) => gotoDataDate('detail', day));
+  bind(trendPublishChart, (_p, day) => gotoDataDate('publish', day));
+}
+function resizeTrendCharts() {
+  [trendCfgChart, trendListChart, trendDetailChart, trendPublishChart]
+    .forEach((c) => { if (c) c.resize(); });
+}
+function gotoCodesDate(field, day) {
+  if (!day) return;
+  // 清掉配置页其它筛选，只留这一天
+  $('#codeSearch').value = '';
+  tagFilter = '';
+  syncTagFilter();
+  codeDate = {field, day};
+  codeOffset = 0;
+  switchTab('codes');
+  loadCodes(0);
+}
+function gotoDataDate(kind, day) {
+  if (!day) return;
+  // 同 gotoData：清旧条件再切页（switchTab('data') 自己会 loadData）
+  $('#dataSearch').value = '';
+  $('#dataCodeFilter').value = '';
+  $('#dataHandled').value = '';
+  $('#dataStatus').value = '';
+  dataPubDate = '';
+  dataInDate = '';
+  dataDetailDate = '';
+  if (kind === 'in') dataInDate = day;
+  else if (kind === 'publish') dataPubDate = day;
+  else if (kind === 'detail') dataDetailDate = day;
+  toggleDataFilters(false);
+  dataOffset = 0;
+  switchTab('data');
+}
+function renderTrendCharts(d) {
+  if (typeof echarts === 'undefined') {
+    $('#trendSummary').textContent = '图表库未加载（static/vendor/echarts/echarts.min.js）';
+    return;
+  }
+  if (!trendCfgChart) trendCfgChart = echarts.init($('#trendCfgChart'));
+  if (!trendListChart) trendListChart = echarts.init($('#trendListChart'));
+  if (!trendDetailChart) trendDetailChart = echarts.init($('#trendDetailChart'));
+  if (!trendPublishChart) trendPublishChart = echarts.init($('#trendPublishChart'));
+  bindTrendChartClicks();
+  // 四条线各占一张图，纵轴互不影响，不会被极端值压扁
+  trendCfgChart.setOption(trendOption(d.dates, [{
+    name: '新增配置', data: d.configs, color: '#6d8cff', area: 'rgba(109,140,255,.12)',
+  }], false), true);
+  trendListChart.setOption(trendOption(d.dates, [{
+    name: '列表入库', data: d.lists, color: '#37d6c0', area: 'rgba(55,214,192,.10)',
+  }], false), true);
+  trendDetailChart.setOption(trendOption(d.dates, [{
+    name: '详情入库', data: d.details, color: '#c084fc', area: 'rgba(192,132,252,.08)',
+  }], false), true);
+  trendPublishChart.setOption(trendOption(d.dates, [{
+    name: '每日发布', data: d.publishes || [], color: '#38bdf8', area: 'rgba(56,189,248,.08)',
+  }], false), true);
+}
+
+function localToday() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+    + '-' + String(d.getDate()).padStart(2, '0');
+}
+/** 13 位毫秒时间戳 → 本地 `YYYY-MM-DD HH:mm:ss`（空/0 返回空串） */
+function fmtMsTime(ms) {
+  const n = Number(ms) || 0;
+  if (n <= 0) return '';
+  const d = new Date(n);
+  if (isNaN(d.getTime())) return '';
+  const p = (x) => String(x).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} `
+    + `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+/** 配置行的「下一次运行」单元格：停用 → -；未到期/已到期 → 本地时间；0 → 待运行 */
+function nextRunCellHtml(c) {
+  if (!c.enabled) return '<span title="已停用，不参与批量调度">-</span>';
+  const ms = Number(c.next_run_at) || 0;
+  if (ms <= 0) return '<span class="tag-ok" title="已到期：下一轮批量运行会执行">待运行</span>';
+  const text = fmtMsTime(ms);
+  if (!text) return '-';
+  return ms <= Date.now()
+    ? `<span title="已到期（${esc(text)}），下一轮批量运行会执行">${esc(text)}</span>`
+    : esc(text);
+}
+/** 趋势页「刷新」：基准日期重置回今天（默认状态）再拉数据 */
+function resetTrend() {
+  const today = localToday();
+  const el = $('#trendBaseDate');
+  el.max = today;
+  el.value = today;
+  loadTrend();
+}
+async function loadTrend() {
+  const base = ($('#trendBaseDate').value || '').trim();
+  const p = new URLSearchParams({days: '30'});
+  if (base) p.set('end', base);
+  let d;
+  try {
+    d = await api('/api/trends?' + p);
+  } catch (e) {
+    $('#trendSummary').textContent = e.esDown
+      ? '连不上 Elasticsearch，恢复后自动刷新' : '加载失败：' + e.message;
+    return;
+  }
+  trendData = d;
+  $('#trendBaseDate').value = d.end;
+  $('#trendRangeHint').textContent = `${d.end} 往前 ${d.days} 天`;
+  $('#trendSummary').textContent = `近 ${d.days} 天：配置新增 ${nf(d.totals.configs)}`
+    + ` · 列表入库 ${nf(d.totals.lists)} · 详情入库 ${nf(d.totals.details)}`
+    + ` · 每日发布 ${nf((d.totals || {}).publishes || 0)}`;
+  renderTrendCharts(d);
+  updateStat();
+  // 从隐藏切出来时容器尺寸可能还是旧值
+  resizeTrendCharts();
+}
+
+function openTrend() {
+  if (curTab === 'trend') { loadTrend(); return; }   // 再点一次也刷新
+  curTab = 'trend';
+  $$('#tabSeg .seg-item').forEach((t) => t.classList.remove('active'));
+  $('#btnTrend').classList.add('on');
+  $('#v-codes').hidden = true;
+  $('#v-data').hidden = true;
+  $('#v-trend').hidden = false;
+  updateStat();
+  loadTrend();
+}
+
+async function loadMeta() {
+  try {
+    const m = await api('/api/meta');
+    $('hCodes').textContent = nf(m.counts.codes);
+    $('hRows').textContent = nf(m.counts.rows);      // 一条 url 一行
+    $('hDetails').textContent = nf(m.counts.details); // 其中已经采到详情的
+  } catch (e) {}
+}
+async function resetFilters() {
+  // 「重置所有筛选」：清空两个 tab 的搜索/筛选与页码，再按当前 tab 重取（默认状态）
+  ['#codeSearch', '#dataSearch', '#dataCodeFilter', '#dataHandled',
+   '#dataStatus'].forEach((sel) => {
+    const el = $(sel);
+    if (el) el.value = '';
+  });
+  tagFilter = '';
+  codeDate = {field: '', day: ''};
+  dataPubDate = '';
+  dataInDate = '';
+  dataDetailDate = '';
+  toggleDataFilters(false);
+  syncTagFilter();
+  codeOffset = 0;
+  dataOffset = 0;
+  if (curTab === 'codes') {
+    await loadCodes(0);
+  } else if (curTab === 'data') {
+    await loadData(0);
+  } else {
+    const today = localToday();
+    $('#trendBaseDate').max = today;
+    $('#trendBaseDate').value = today;
+    await loadTrend();
+  }
+  await loadMeta();
+  if (window.clearableSync) window.clearableSync();
+  toast('已刷新（所有筛选已重置）');
+}
+
+/* ── tab 间跳转 ──
+   统一套路：**先把旧条件清干净、页码归零，再切 tab**。
+   switchTab 自己会按当前条件加载一次，所以这里不能再调 loadData(0)。 */
+function gotoData(codeId) {
+  /* 配置信息 → 采集数据（按配置筛选） */
+  $('#dataSearch').value = '';            // 不清的话会和上一次的搜索词叠在一起，跳过去是空表
+  dataPubDate = '';
+  dataInDate = '';
+  dataDetailDate = '';
+  $('#dataHandled').value = '';
+  $('#dataStatus').value = '';
+  $('#dataCodeFilter').value = String(codeId);
+  toggleDataFilters(true);
+  dataOffset = 0;
+  switchTab('data');
+}
+
+/* ── ① 代码 ── */
+const CODE_DATE_LABEL = {created_at: '创建时间', updated_at: '更新时间', last_run_at: '上次成功运行'};
+function codeDateCellHtml(value, field) {
+  const raw = String(value || '').trim();
+  if (!raw) return '-';
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(raw);
+  if (!m) return esc(raw);
+  const day = m[1];
+  const on = codeDate.field === field && codeDate.day === day;
+  const label = CODE_DATE_LABEL[field] || '时间';
+  return `<button type="button" class="date-pick${on ? ' on' : ''}" data-field="${field}" data-day="${day}"`
+    + ` title="点击按${label} ${day} 筛选配置（再点取消）"`
+    + ` onclick="toggleCodeDateFilter(this.dataset.field, this.dataset.day)">${esc(day)}</button>`
+    + esc(raw.slice(day.length));
+}
+function syncCodeDateChip() {
+  const box = $('#codeDateChip');
+  if (!box) return;
+  box.hidden = !codeDate.day;
+  if (codeDate.day) {
+    $('#codeDateText').textContent = `${CODE_DATE_LABEL[codeDate.field] || '时间'}：${codeDate.day}`;
+  }
+}
+function toggleCodeDateFilter(field, day) {
+  if (!day) return;
+  if (codeDate.field === field && codeDate.day === day) codeDate = {field: '', day: ''};
+  else codeDate = {field, day};
+  codeOffset = 0;
+  loadCodes(0);
+}
+function clearCodeDateFilter() {
+  if (!codeDate.day) return;
+  codeDate = {field: '', day: ''};
+  codeOffset = 0;
+  loadCodes(0);
+}
+function syncTagFilter() {
+  const box = $('#codeTagFilter');
+  if (!box) return;
+  box.hidden = !tagFilter;
+  if (tagFilter) $('#codeTagText').textContent = tagFilter;
+}
+function filterByTag(tag) {
+  const value = String(tag || '').trim();
+  if (!value) return;
+  tagFilter = value;
+  codeOffset = 0;
+  syncTagFilter();
+  loadCodes(0);
+}
+function clearTagFilter() {
+  if (!tagFilter) return;
+  tagFilter = '';
+  codeOffset = 0;
+  syncTagFilter();
+  loadCodes(0);
+}
+async function loadCodes(offset) {
+  if (offset != null) codeOffset = Math.max(0, offset);
+  const p = new URLSearchParams({limit: codeLimit, offset: codeOffset});
+  const q = $('#codeSearch').value.trim();
+  if (q) p.set('q', q);
+  if (tagFilter) p.set('tag', tagFilter);
+  if (codeDate.field && codeDate.day) {
+    p.set('date', codeDate.day);
+    p.set('date_field', codeDate.field);
+  }
+  syncCodeDateChip();
+  let d;
+  try {
+    d = await api('/api/codes?' + p);
+  } catch (e) {
+    // ES 挂着时右下角已经有常驻提示条了，这里只把表格换成一句人话，不再弹 toast
+    $('codesBody').innerHTML = '<tr><td colspan="10"><div class="empty">'
+      + esc(e.esDown ? '连不上 Elasticsearch，恢复后会自动刷新这一页' : '加载失败：' + e.message)
+      + '</div></td></tr>';
+    $('codesPagerInfo').textContent = '—';
+    return;
+  }
+  codes = d.items; codeTotal = d.total;
+  $('codesPagerInfo').textContent = pf(codeOffset, codeLimit, codeTotal);
+  $('codesPageNo').textContent = Math.floor(codeOffset/codeLimit)+1;
+  $('codesBody').innerHTML = codes.length ? codes.map((c, i) => `
+    <tr>
+      <td class="td-muted">${codeOffset + i + 1}</td>
+      <td class="td-name cp-allow" title="查看这个配置的采集数据" onclick="gotoData('${c.id}')">${esc(c.name)}</td>
+      <td class="td-tags">${(c.tags || []).map((t) => {
+        const on = tagFilter && String(t).toLowerCase().includes(tagFilter.toLowerCase());
+        return `<button type="button" class="tag-ok tag-pick${on ? ' on' : ''}" data-tag="${esc(t)}"`
+          + ` title="点击筛选：标签包含「${esc(t)}」的配置" onclick="filterByTag(this.dataset.tag)">${esc(t)}</button>`;
+      }).join('') || '<span class="td-muted">-</span>'}</td>
+      <td class="td-note td-muted cp-allow" title="${esc(c.note || '')}">${c.note ? '<div class="note-clamp">' + esc(c.note) + '</div>' : '-'}</td>
+      <td title="已采详情数 / 列表数">${(c.list_count || c.detail_count)
+        ? `<span class="tag-ok">${nf(c.detail_count || 0)}/${nf(c.list_count || 0)}</span>`
+        : '<span class="td-muted">0/0</span>'}</td>
+      <td class="td-mid">${c.enabled
+        ? '<span class="en-ico on" title="已启用（批量运行会跑它）">✓</span>'
+        : '<span class="en-ico off" title="已停用（批量运行会跳过）；要改去「查看」">✕</span>'}</td>
+      <td class="td-muted td-date" title="${esc(c.last_run_at || '还没有列表成功入库过')}">${codeDateCellHtml(c.last_run_at, 'last_run_at')}</td>
+      <td class="td-muted td-date" title="采集间隔 ${nf(c.interval)} 秒 · ${esc(fmtMsTime(c.next_run_at) || (c.enabled ? '下一轮批量运行会执行' : '已停用，不参与调度'))}">${nextRunCellHtml(c)}</td>
+      <td class="td-muted td-date" title="${esc(c.updated_at || '')}">${codeDateCellHtml(c.updated_at, 'updated_at')}</td>
+      <td><div class="ops">
+        <button class="btn ghost sm" onclick="showDoc('${c.id}')" title="看这份配置在 ES 里的原文（可以改）">查看</button>
+        <button class="btn sm run-btn" onclick="toggleRunMenu(event, '${c.id}', this)"
+          title="打开编辑运行页：可选列表 / 详情">运行<svg class="run-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+        <button class="btn ghost sm" onclick="askDelete('${c.id}')" style="color:var(--danger)">删除</button>
+      </div></td>
+    </tr>`).join('') : `<tr><td colspan="10"><div class="empty">${(tagFilter || codeDate.day)
+      ? '没有符合当前筛选的配置，点筛选条件旁的 × 或右上角「刷新」清除筛选'
+      : '还没有采集配置，右上角 <a href="/list">可视化新建</a> 或 <a href="/editor" target="_blank">代码运行</a>（直接粘贴代码）'}</div></td></tr>`;
+  fillCodeFilters();
+  updateStat();
+}
+function codePage(delta) {
+  const pages = Math.max(1, Math.ceil(codeTotal/codeLimit));
+  const cur = Math.max(0, Math.min(pages-1, Math.floor(codeOffset/codeLimit)+delta));
+  loadCodes(cur*codeLimit);
+}
+function codeGoFirst() {
+  if (codeOffset <= 0) return;
+  loadCodes(0);
+}
+function codeGoLast() {
+  const last = Math.max(0, Math.ceil(codeTotal/codeLimit) - 1) * codeLimit;
+  if (last === codeOffset) return;
+  loadCodes(last);
+}
+function changeCodeSize(){ codeLimit = parseInt($('#codePageSize').value)||30; loadCodes(0); }
+
+/* ── 配置导出 / 导入 ──
+   导出：GET /api/codes/export 回 text/csv + attachment。用 fetch 拿 blob 再触发下载 ——
+        直接 location.href 的话，会话过期时浏览器会把 401 的 JSON 当页面打开。
+   导入：先把文件 dry_run 一遍拿「新建 / 覆盖 / 失败」清单，确认后再真导；
+        文件原样当 body 发（后端按 text/csv 解析），不走 multipart，省一个依赖。 */
+let expAll = [];                 // 弹窗里拉到的配置（最多 100 份）
+let expPicked = new Set();       // 勾中的 id
+
+async function exportCodes() {
+  $('#mExport').classList.add('on');
+  $('#expSearch').value = '';
+  $('#expList').innerHTML = '<div class="m-hint">读取配置…</div>';
+  $('#expInfo').textContent = '-';
+  expAll = [];
+  expPicked.clear();
+  try {
+    const d = await api('/api/codes?limit=100&offset=0');
+    expAll = d.items || [];
+    if (d.total > expAll.length) toast(`配置共 ${d.total} 份，这里只列前 100 份`);
+    expAll.forEach(c => expPicked.add(c.id));      // 默认全选：留底最省事
+    renderExportList();
+  } catch (e) {
+    $('#expList').innerHTML = `<div class="m-hint">读取失败：${esc(e.message)}</div>`;
+  }
+}
+
+function renderExportList() {
+  const kw = ($('#expSearch').value || '').trim().toLowerCase();
+  const rows = expAll.filter(c => !kw || (c.name || '').toLowerCase().includes(kw));
+  $('#expList').innerHTML = rows.length ? rows.map(c => `
+    <label class="exp-item">
+      <input type="checkbox" class="exp-pick" value="${c.id}" ${expPicked.has(c.id) ? 'checked' : ''}>
+      <span class="exp-name">${esc(c.name)}</span>
+      <span class="spacer" style="flex:1"></span>
+      <span class="td-muted" style="font-size:11px">${esc(c.updated_at || '')}</span>
+    </label>`).join('') : '<div class="m-hint">没有匹配的配置</div>';
+  const on = rows.filter(c => expPicked.has(c.id)).length;
+  $('#expAll').checked = rows.length > 0 && on === rows.length;
+  $('#expAll').indeterminate = on > 0 && on < rows.length;
+  $('#expInfo').textContent = `已选 ${expPicked.size} / ${expAll.length}`;
+  $('#expOk').textContent = `导出${expPicked.size ? ' ' + expPicked.size + ' 份' : ''}`;
+  $('#expOk').disabled = expPicked.size === 0;
+}
+
+function toggleExportAll(on) {
+  // 全选只作用于"当前筛选出来的"那些，搜了关键词后不会把没显示的也勾上
+  const kw = ($('#expSearch').value || '').trim().toLowerCase();
+  expAll.forEach(c => {
+    if (kw && !(c.name || '').toLowerCase().includes(kw)) return;
+    if (on) expPicked.add(c.id); else expPicked.delete(c.id);
+  });
+  renderExportList();
+}
+
+function closeExport() { $('#mExport').classList.remove('on'); }
+
+async function doExport() {
+  const ids = [...expPicked];
+  if (!ids.length) return;
+  const btn = $('#expOk');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/codes/export?ids=' + encodeURIComponent(ids.join(','))
+                          + '&t=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) {
+      let detail = 'HTTP ' + r.status;
+      try { detail = (await r.json()).detail || detail; } catch (e) {}
+      throw new Error(detail);
+    }
+    const blob = await r.blob();
+    const cd = r.headers.get('Content-Disposition') || '';
+    const hit = /filename="([^"]+)"/.exec(cd);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = hit ? hit[1] : 'spiderforge_codes.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    closeExport();
+    toast(`已导出 ${ids.length} 份配置`);
+  } catch (e) {
+    toast('导出失败：' + e.message);
+  } finally {
+    btn.disabled = expPicked.size === 0;
+  }
+}
+
+function pickImportFile() {
+  const input = $('#importFile');
+  input.value = '';          // 清掉上次的选择，才能连续导同一个文件
+  input.click();
+}
+
+async function onImportFile(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  input.value = '';        // 立刻清空：change 再触发一次时不会把同一份文件导两遍
+  const send = async (dryRun) => {
+    const r = await fetch('/api/codes/import' + (dryRun ? '?dry_run=1' : ''), {
+      method: 'POST', cache: 'no-store',
+      headers: {'Content-Type': 'text/csv'},
+      body: file,
+    });
+    let data = null;
+    try { data = await r.json(); } catch (e) { /* 非 JSON（网关错误之类） */ }
+    if (!r.ok) throw new Error((data && data.detail) || ('HTTP ' + r.status));
+    return data;
+  };
+  try {
+    const plan = await send(true);
+    if (!plan.total) { toast('文件里没有数据行'); return; }
+    const line = (label, names) => names.length
+      ? `${label} ${names.length} 份：${names.slice(0, 5).join('、')}${names.length > 5 ? ' 等' : ''}`
+      : '';
+    const lines = [line('新建', plan.created), line('覆盖', plan.updated),
+                   plan.failed.length ? `失败 ${plan.failed.length} 行（导入后会列原因）` : '']
+      .filter(Boolean).join('\n');
+    if (!await askConfirm('导入确认',
+        `文件共 ${plan.total} 行配置：\n\n${lines}\n\n`
+        + '同名配置会被覆盖（内容以文件为准）。', '导入')) return;
+    const res = await send(false);
+    toast(`导入完成：新建 ${res.created.length} · 覆盖 ${res.updated.length}`
+          + (res.failed.length ? ` · 失败 ${res.failed.length}` : ''));
+    await loadCodes(0);
+    if (res.failed.length) showImportResult(res);
+  } catch (e) {
+    toast('导入失败：' + e.message);
+  }
+}
+
+/* 通用确认弹窗：返回 Promise<boolean>。导出/导入都用它，别用原生 confirm ——
+   原生弹窗在页面里是一行纯文本，列不出"要覆盖哪几份"。 */
+let confirmResolve = null;
+function askConfirm(title, body, okText) {
+  $('#cfTitle').textContent = title;
+  $('#cfBody').textContent = body;
+  $('#cfOk').textContent = okText || '确定';
+  $('#mConfirm').classList.add('on');
+  return new Promise(resolve => { confirmResolve = resolve; });
+}
+function closeConfirm(ok) {
+  const el = $('#mConfirm');
+  if (!el.classList.contains('on')) return;
+  el.classList.remove('on');
+  const resolve = confirmResolve;
+  confirmResolve = null;
+  if (resolve) resolve(!!ok);
+}
+
+function showImportResult(res) {
+  $('#impSum').textContent = `新建 ${res.created.length} 份 · 覆盖 ${res.updated.length} 份 · `
+    + `失败 ${res.failed.length} 行。失败的这几行没有写入，其它行已经导好了。`;
+  $('#impList').innerHTML = res.failed.map(f => `
+    <div class="imp-item">
+      <div class="imp-head"><span class="imp-row">第 ${f.row} 行</span>
+        <span>${esc(f.name) || '<span class="td-muted">（无名称）</span>'}</span></div>
+      <div class="imp-why">${esc(f.why)}</div>
+    </div>`).join('');
+  $('#mImport').classList.add('on');
+}
+
+function fillCodeFilters() {
+  const opts = '<option value="">全部配置</option>' +
+    codes.map(c => `<option value="${c.id}">${esc(c.name.slice(0,44))}</option>`).join('');
+  // 只剩「采集数据」一个下拉了（原来列表/详情各一个）；元素不在就跳过，
+  // 别让这里抛错把后面的 updateStat() 一起带走（顶栏那个「共 N 条代码」就是这么消失的）
+  for (const id of ['dataCodeFilter']) {
+    const el = $(id);
+    if (!el) continue;
+    const keep = el.value;
+    el.innerHTML = opts;
+    if (keep) el.value = keep;
+  }
+}
+/* 删除要手打**这份配置的名称**：删配置会连带删它的入库数据，误点一下太贵。
+   名称比「确认删除」这种固定词更难误打 —— 你得先读懂自己删的是哪一份。
+   「删除数据」只清入库数据、配置和代码留着；「删除全部」连配置一起删。 */
+let delId = null;
+let delWord = '';          // 这一次要手打的名称（askDelete 时定下来）
+
+/** 名称比较：两边都 trim、忽略大小写（避免空格/大小写让人卡在门口） */
+function sameName(a, b) {
+  return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+}
+
+function askDelete(id) {
+  const c = codes.find(x => x.id === id);
+  delId = id;
+  const lst = c ? (c.list_count || 0) : 0;
+  const det = c ? (c.detail_count || 0) : 0;
+  $('#delWhat').innerHTML = c
+    ? `配置「<b>${esc(c.name)}</b>」已入库 <span class="del-num">${nf(lst)}</span> 条数据，` +
+      `其中 <span class="del-num">${nf(det)}</span> 条已采详情（其他配置的数据不受影响）。<br>` +
+      `<b>删除数据</b>：只清掉这些入库数据，配置保留，之后还能用同一份配置重跑。<br>` +
+      `<b>删除全部</b>：配置和入库数据一起删。<br>` +
+      '<span style="color:var(--danger)">两种都找不回来。</span>'
+    : `将删除配置 #${esc(id)}，以及它采到的全部数据。`;
+  delWord = c ? (c.name || '') : '';
+  $('#delInput').value = '';
+  $('#delGo').disabled = true;
+  $('#delData').disabled = true;
+  const input = $('#delInput');
+  input.classList.remove('bad', 'ok');
+  if (delWord) {
+    $('#delLabel').textContent = `确认要删除「${delWord}」吗？`;
+    input.placeholder = '输入配置名称';
+  } else {
+    // 兜底：列表还没加载到这一条时，退回用 id 前 8 位
+    delWord = String(id).slice(0, 8);
+    $('#delLabel').textContent = `确认要删除 #${delWord} 吗？`;
+    input.placeholder = '输入 id 前 8 位';
+  }
+  $('#mDel').classList.add('on');
+  setTimeout(() => $('#delInput').focus(), 60);
+}
+
+function closeDelModal() {
+  $('#mDel').classList.remove('on');
+  delId = null;
+}
+
+/* 不再输出一行「名称一致才能继续」——这行字标题已经说清了，多一行只是噪音。
+   反馈改到输入框本身：对上了绿边、打错了红边、空着是默认边。 */
+function checkDelInput() {
+  const input = $('#delInput');
+  const value = input.value.trim();
+  const ok = sameName(value, delWord);
+  $('#delGo').disabled = !ok;
+  $('#delData').disabled = !ok;
+  input.classList.toggle('ok', ok);
+  input.classList.toggle('bad', !!value && !ok);
+}
+
+function setDelBusy(busy) {
+  $('#delGo').disabled = busy;
+  $('#delData').disabled = busy;
+}
+
+async function doDelete() {
+  if (!delId || !sameName($('#delInput').value, delWord)) return;
+  const id = delId;
+  setDelBusy(true);
+  try {
+    await api('/api/codes/' + id, {method:'DELETE'});
+    toast('已删除配置和它的入库数据');
+    closeDelModal();
+    await loadMeta(); await loadCodes(0);
+  } catch (e) {
+    toast('删除失败: ' + e.message);
+    setDelBusy(false);
+  }
+}
+
+/* 只删入库的 lists / details，配置（代码）留着 */
+async function doDeleteData() {
+  if (!delId || !sameName($('#delInput').value, delWord)) return;
+  const id = delId;
+  setDelBusy(true);
+  try {
+    const r = await api('/api/codes/' + id + '/data', {method:'DELETE'});
+    toast(`已删除 ${Number(r.lists)||0} 条数据（含详情 ${Number(r.details)||0} 条）`);
+    closeDelModal();
+    await loadMeta(); await loadCodes(0);
+  } catch (e) {
+    toast('删除数据失败: ' + e.message);
+    setDelBusy(false);
+  }
+}
+
+/* ── ② 采集数据 ── */
+function hasDataFilter() {
+  return !!(dataPubDate || dataInDate || dataDetailDate || $('#dataSearch').value.trim()
+    || $('#dataCodeFilter').value || $('#dataHandled').value
+    || ($('#dataStatus').value || '').trim());
+}
+async function loadData(offset) {
+  if (offset != null) dataOffset = Math.max(0, offset);
+  const p = new URLSearchParams({limit: dataLimit, offset: dataOffset});
+  const kw = $('#dataSearch').value.trim(); if (kw) p.set('keyword', kw);
+  if ($('#dataCodeFilter').value) p.set('code_id', $('#dataCodeFilter').value);
+  const hv = $('#dataHandled').value;
+  if (hv === 'abnormal') p.set('abnormal', '1');
+  else if (hv) p.set('handled', hv);
+  const st = ($('#dataStatus').value || '').trim(); if (st) p.set('detail_status', st);
+  if (dataInDate) p.set('date', dataInDate);
+  if (dataPubDate) p.set('publish_date', dataPubDate);
+  if (dataDetailDate) p.set('detail_date', dataDetailDate);
+  syncDateChips();
+  syncDataFilterBtn();
+  let d;
+  try {
+    d = await api('/api/data?' + p);
+  } catch (e) {
+    $('dataBody').innerHTML = '<tr><td colspan="6"><div class="empty">'
+      + esc(e.esDown ? '连不上 Elasticsearch，恢复后会自动刷新这一页' : '加载失败：' + e.message)
+      + '</div></td></tr>';
+    $('dataPagerInfo').textContent = '—';
+    return;
+  }
+  dataTotal = d.total;
+  dataStats = d.stats || null;
+  $('dataPagerInfo').textContent = pf(dataOffset, dataLimit, dataTotal);
+  $('dataPageNo').textContent = Math.floor(dataOffset/dataLimit)+1;
+  $('dataBody').innerHTML = d.items.length ? d.items.map((r,i) => `
+    <tr>
+      <td class="td-muted">${dataOffset+i+1}</td>
+      <td class="td-name cp-allow" title="${esc(r.url || '查看这条数据')}">
+        ${r.url
+          ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title) || esc(r.url)}</a>`
+          : `<span onclick="showRowDoc('${r.id}')">${esc(r.title) || '-'}</span>`}
+        ${r.has_list ? '' : '<span class="td-muted" title="这条只有详情，还没有列表数据">（仅详情）</span>'}
+      </td>
+      <td class="td-name cp-allow" style="max-width:170px" title="看这个配置的采集数据"
+          onclick="gotoData('${r.code_id}')">${esc(r.code_name) || '-'}</td>
+      <td class="td-muted td-date" title="${esc(r.date || '')}">${dateCellHtml(r.date, 'publish')}</td>
+      <td class="td-muted td-date" title="${esc(r.created_at || '')}">${dateCellHtml(r.created_at, 'in')}</td>
+      <td><div class="ops">
+        <button class="btn ghost sm" onclick="showRowDoc('${r.id}')"
+          title="看这条数据在 ES 里存了什么（只读）">查看</button>
+        <a class="btn sm" target="_blank" rel="noopener"
+          href="/editor?type=detail&id=${r.id}"
+          title="${r.is_detail_handled ? '重采这条的详情（要覆盖已处理的，得传 overwrite=True）' : '采这条的详情'}"
+          style="text-decoration:none">运行</a>
+        ${r.is_detail_handled
+          ? (r.detail_status === 'ok.'
+            ? `<span class="tag-ok" title="detail_status=ok.${r.detail_at ? ' · ' + esc(r.detail_at) : ''}">ok.</span>`
+            : `<span class="tag-soft-err" title="${esc(r.detail_status || '')}${r.detail_at ? ' · ' + esc(r.detail_at) : ''}">${esc(r.detail_status || '-')}</span>`)
+          : '<span class="td-muted">未处理</span>'}
+      </div></td>
+    </tr>`).join('') : `<tr><td colspan="6"><div class="empty">${hasDataFilter()
+      ? '没有符合当前筛选的数据（点日期旁的 × 或右上角「刷新」清除筛选）'
+      : '还没有数据（在编辑运行页勾选「入库」跑一次）'}</div></td></tr>`;
+  updateStat();
+}
+function dataPage(d) {
+  const pages = Math.max(1, Math.ceil(dataTotal/dataLimit));
+  loadData(Math.max(0, Math.min(pages-1, Math.floor(dataOffset/dataLimit)+d))*dataLimit);
+}
+function dataGoFirst() {
+  if (dataOffset <= 0) return;
+  loadData(0);
+}
+function dataGoLast() {
+  const last = Math.max(0, Math.ceil(dataTotal/dataLimit) - 1) * dataLimit;
+  if (last === dataOffset) return;
+  loadData(last);
+}
+function changeDataSize(){ dataLimit = parseInt($('#dataPageSize').value)||30; loadData(0); }
+
+/* ── 详情弹窗：payload 摊成「字段名 / 值」两列，原始 JSON 折叠保留 ── */
+const isUrlText = (s) => /^https?:\/\/\S+$/i.test(String(s || ''));
+
+/** 老办法（非安全上下文：http:// 内网 IP 访问时 navigator.clipboard 不存在） */
+function fallbackCopyText(s) {
+  const ta = document.createElement('textarea');
+  ta.value = s;
+  ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none';
+  document.body.appendChild(ta);
+  ta.focus(); ta.select(); ta.setSelectionRange(0, s.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  ta.remove();
+  return ok;
+}
+/** 复制文本：HTTPS / localhost 用 clipboard API，失败或 http 退回 textarea 老办法；返回是否真的成功 */
+async function copyToClipboard(t) {
+  const s = String(t == null ? '' : t);
+  if (!s) return false;
+  if (navigator.clipboard && window.isSecureContext) {
+    try { await navigator.clipboard.writeText(s); return true; } catch (e) { /* 权限被拒 → 走老办法 */ }
+  }
+  return fallbackCopyText(s);
+}
+function copyText(t) {
+  const s = String(t == null ? '' : t);
+  if (!s) return;
+  copyToClipboard(s).then((done) => toast(done
+    ? '已复制：' + (s.length > 24 ? s.slice(0, 24) + '…' : s)
+    : '复制失败，请手动选中'));
+}
+
+/** 一个字段值怎么显示：短文本直出、URL 给链接、长文本/对象用滚动块 */
+function fieldHtml(v, label) {
+  if (v === null || v === undefined || v === '') return '<span class="d-empty">-</span>';
+  if (typeof v === 'string') {
+    if (label === 'content' || isHtmlText(v)) return htmlBlock(v);
+    if (v.length > 260 || v.includes('\n')) return `<pre class="d-long">${esc(v)}</pre>`;
+    if (isUrlText(v)) return `<a href="${esc(v)}" target="_blank" rel="noopener">${esc(v)}</a>`;
+    return `<span>${esc(v)}</span>`;
+  }
+  if (Array.isArray(v)) {
+    if (!v.length) return '<span class="d-empty">[]</span>';
+    if (v.every(x => x === null || typeof x !== 'object')) {
+      return `<span>${v.map(x => esc(x === null ? '-' : x)).join('、')}</span>`;
+    }
+    return `<pre class="d-long">${esc(JSON.stringify(v, null, 2))}</pre>`;
+  }
+  if (typeof v === 'object') return `<pre class="d-long">${esc(JSON.stringify(v, null, 2))}</pre>`;
+  return `<span>${esc(v)}</span>`;
+}
+
+/** 标题右边的 _id 牌子：显示首尾，点击复制完整值 */
+function setIdChip(sel, id) {
+  const el = $(sel);
+  if (!el) return;
+  const text = String(id || '');
+  if (!text) { el.hidden = true; return; }
+  el.hidden = false;
+  el.dataset.full = text;
+  el.textContent = `_id ${text.slice(0, 12)}…${text.slice(-6)}`;
+  el.onclick = () => copyText(text);
+}
+
+/* 采集到的正文是 HTML 片段：默认按渲染看效果，可切回源码。
+   原文存在 Map 里而不是塞进 DOM 属性 —— 正文动辄几十 KB，转义两遍既慢又容易出错。 */
+const HTML_STORE = new Map();
+let htmlSeq = 0;
+
+/** 长得像 HTML 片段（有标签、以 '<' 开头） */
+function isHtmlText(v) {
+  const s = String(v).trim();
+  return s.startsWith('<') && s.length > 30 && /<\/?[a-z][a-z0-9]*[\s>]/i.test(s);
+}
+
+function htmlBlock(v) {
+  const id = 'h' + (++htmlSeq);
+  HTML_STORE.set(id, String(v));
+  return `<div class="d-html" data-hid="${id}">
+    <div class="d-html-bar">
+      <button type="button" class="d-seg on" data-mode="render">渲染</button>
+      <button type="button" class="d-seg" data-mode="html">源码</button>
+    </div>
+    <div class="d-html-body"></div>
+  </div>`;
+}
+
+/** 把 htmlBlock 造出来的空壳填上内容（iframe 只能这么建，innerHTML 拼不出来） */
+function mountHtmlBlocks(root) {
+  root.querySelectorAll('.d-html').forEach((box) => {
+    const raw = HTML_STORE.get(box.dataset.hid) || '';
+    const body = box.querySelector('.d-html-body');
+    const segs = box.querySelectorAll('.d-seg');
+
+    const show = (mode) => {
+      segs.forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+      body.innerHTML = '';
+      if (mode === 'html') {
+        const pre = document.createElement('pre');
+        pre.className = 'd-long';
+        pre.textContent = raw;          // textContent：源码里的标签不会被解析
+        body.appendChild(pre);
+        return;
+      }
+      const frame = document.createElement('iframe');
+      // 只给 allow-same-origin（为了量高度），**不给 allow-scripts**：
+      // 这是从别人站点抓来的 HTML，脚本绝不能在我们页面里跑。
+      frame.setAttribute('sandbox', 'allow-same-origin');
+      frame.className = 'd-html-frame';
+      frame.srcdoc = '<!doctype html><meta charset="utf-8">'
+        + '<style>body{margin:0;padding:8px 10px;font:14px/1.7 -apple-system,\"Segoe UI\",\"PingFang SC\",sans-serif;'
+        + 'color:#1b1f27;background:#fff;word-break:break-word}img{max-width:100%;height:auto}'
+        + 'a{color:#2b5fd9}</style>' + raw;
+      frame.addEventListener('load', () => {
+        try {
+          const h = frame.contentDocument.documentElement.scrollHeight;
+          frame.style.height = Math.min(560, Math.max(40, h + 4)) + 'px';
+        } catch (e) { frame.style.height = '260px'; }
+      });
+      body.appendChild(frame);
+    };
+
+    segs.forEach((btn) => btn.addEventListener('click', () => show(btn.dataset.mode)));
+    show('render');
+  });
+}
+
+const rawOf = (v) => (v === null || v === undefined ? ''
+  : (typeof v === 'object' ? JSON.stringify(v, null, 2) : String(v)));
+
+function dlRow(label, v) {
+  return `<dt>${esc(label)}</dt><dd data-raw="${esc(rawOf(v))}">`
+    + `<div class="d-val">${fieldHtml(v, label)}</div>`
+    + `<button class="d-copy" title="复制这个值" onclick="copyText(this.parentElement.dataset.raw)">⧉</button></dd>`;
+}
+
+/* ── 查看配置：ES 那份文档摊成可编辑表格 + 底部原文（不走 kibana） ── */
+// 能改的就这五个内容字段；id / name / 时间戳只读（name 是主键，改名等于新建）
+const DOC_EDITABLE = new Set(['note', 'enabled', 'interval', 'tags',
+                             'config_list', 'config_detail', 'code_list', 'code_detail',
+                             'compose_list', 'compose_detail']);
+const DOC_JSON = new Set(['config_list', 'config_detail', 'compose_list', 'compose_detail']);   // 存的是对象，编辑时按 JSON 文本
+const DOC_ORDER = ['id', 'name', 'enabled', 'interval', 'next_run_at', 'tags', 'note',
+                   'config_list', 'config_detail', 'code_list', 'code_detail',
+                   'compose_list', 'compose_detail', 'last_run_at', 'created_at', 'updated_at', 'seq'];
+let docRaw = '';
+let docId = '';
+let docSource = {};
+
+/** 值 → 表格里显示的文本（对象按缩进 JSON 展示，字符串原样） */
+function docText(value) {
+  if (value === undefined || value === null) return '';
+  return typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+}
+
+/** 某个字段在控件里应该显示的文本（enabled 是 true/false，tags 是逗号分隔） */
+function ctrlText(key, value) {
+  if (key === 'enabled') return String(!!value);
+  if (key === 'interval') return String(value === undefined || value === null ? 3600 : value);
+  if (key === 'tags') return (Array.isArray(value) ? value : []).join(', ');
+  return docText(value);
+}
+
+async function showDoc(id) {
+  try {
+    const d = await api(`/api/codes/${id}/doc`);
+    docId = id;
+    const source = d.source || {};
+    // 表格里补默认值：老配置没有 note/tags/enabled 也能直接编辑；
+    // 但底部「原始 JSON」要用**真实 source**，不然会显示库里其实没有的字段。
+    docSource = { note: '', tags: [], enabled: false, interval: 3600, next_run_at: 0, ...source };
+    $('#docTitle').textContent = source.name || '（未命名配置）';
+    setIdChip('#docIdChip', id);
+    docRaw = JSON.stringify({ _index: d.index, _id: d.id, _version: d.version,
+                              _source: source }, null, 2);
+    $('#docBody').textContent = docRaw;      // textContent：代码里有 HTML 也不会被解析
+    renderDocRows();
+    $('#mDoc').classList.add('on');
+  } catch (e) {
+    toast(`读取失败：${e.message}`);
+  }
+}
+
+function renderDocRows() {
+  const body = $('#docRows');
+  body.innerHTML = '';
+  // 固定顺序在前，其它未知字段按字母序补在后面（只读）
+  const keys = [...DOC_ORDER.filter((k) => k in docSource),
+                ...Object.keys(docSource).filter((k) => !DOC_ORDER.includes(k)).sort()];
+  keys.forEach((key) => {
+    const value = docSource[key];
+    const text = ctrlText(key, value);
+    const tr = document.createElement('tr');
+
+    const tdKey = document.createElement('td');
+    tdKey.className = 'doc-key';
+    tdKey.textContent = key;
+
+    const tdVal = document.createElement('td');
+    if (DOC_EDITABLE.has(key)) {
+      tdVal.appendChild(docControl(key, text));
+    } else {
+      const ro = document.createElement('div');
+      ro.className = 'doc-ro';
+      const shown = docText(value);
+      ro.textContent = shown === '' ? '（空）' : shown;
+      tdVal.appendChild(ro);
+    }
+
+    const tdLen = document.createElement('td');
+    tdLen.className = 'doc-len';
+    tdLen.textContent = key === 'enabled'
+      ? (value === false ? '停用' : '启用')
+      : (key === 'interval' ? `${value === undefined || value === null ? 3600 : value} 秒`
+        : `${docText(value).length} 字`);
+    tr.append(tdKey, tdVal, tdLen);
+    body.appendChild(tr);
+  });
+  syncDocDirty();
+}
+
+/** 按字段类型造控件：bool → 下拉，tags → 单行输入（逗号分隔），其余 → 多行文本 */
+function docControl(key, text) {
+  let el;
+  if (key === 'enabled') {
+    el = document.createElement('select');
+    el.className = 'doc-edit doc-select';
+    [['true', '启用'], ['false', '停用']].forEach(([v, label]) => {
+      const opt = document.createElement('option');
+      opt.value = v;
+      opt.textContent = label;
+      el.appendChild(opt);
+    });
+    el.value = text;
+    el.addEventListener('change', syncDocDirty);
+  } else if (key === 'interval') {
+    el = document.createElement('input');
+    el.type = 'number';
+    el.className = 'doc-edit';
+    el.min = '60';
+    el.max = '2592000';
+    el.step = '1';
+    el.placeholder = '采集间隔（秒），默认 3600，最少 60';
+    el.value = text;
+    el.addEventListener('input', () => { el.classList.remove('bad'); syncDocDirty(); });
+  } else if (key === 'tags') {
+    el = document.createElement('input');
+    el.type = 'text';
+    el.className = 'doc-edit';
+    el.placeholder = '逗号分隔，例如：政策, 招投标';
+    el.value = text;
+    el.addEventListener('input', syncDocDirty);
+  } else {
+    el = document.createElement('textarea');
+    el.className = 'doc-edit';
+    el.spellcheck = false;
+    el.rows = text.length > 160 ? 7 : 2;
+    el.value = text;
+    el.addEventListener('input', () => { el.classList.remove('bad'); syncDocDirty(); });
+  }
+  el.dataset.key = key;
+  return el;
+}
+
+/** 控件里的值 → 真正要写库的类型 */
+function docValue(key, raw) {
+  if (key === 'enabled') return raw === 'true';
+  if (key === 'tags') return raw.split(',').map((x) => x.trim()).filter(Boolean);
+  return raw;
+}
+
+/** 有没有改动 → 决定「保存修改」能不能点 */
+function syncDocDirty() {
+  let changed = 0;
+  $$('#docRows [data-key]').forEach((el) => {
+    if (el.value !== ctrlText(el.dataset.key, docSource[el.dataset.key])) changed += 1;
+  });
+  $('#docSave').disabled = changed === 0;
+  $('#docTip').className = 'doc-tip';
+  $('#docTip').textContent = changed ? `${changed} 个字段有改动` : '';
+}
+
+async function saveDoc() {
+  const patch = {};
+  let bad = '';
+  $$('#docRows [data-key]').forEach((el) => {
+    const key = el.dataset.key;
+    const raw = el.value;
+    el.classList.remove('bad');
+    if (raw === ctrlText(key, docSource[key])) return;
+    if (key === 'interval') {
+      const text = String(raw).trim();
+      if (!/^\d+$/.test(text) || Number(text) < 60 || Number(text) > 2592000) {
+        bad = '采集间隔需为 60 ~ 2592000 的整数秒'; el.classList.add('bad'); return;
+      }
+      patch[key] = Number(text);
+      return;
+    }
+    if (DOC_JSON.has(key)) {
+      let obj = {};
+      if (raw.trim()) {
+        try { obj = JSON.parse(raw); }
+        catch (e) { bad = `${key} 不是合法 JSON：${e.message}`; el.classList.add('bad'); return; }
+      }
+      if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) {
+        bad = `${key} 必须是 JSON 对象（不能是数组或标量）`;
+        el.classList.add('bad');
+        return;
+      }
+      patch[key] = obj;
+      return;
+    }
+    patch[key] = docValue(key, raw);
+  });
+  if (bad) { $('#docTip').className = 'doc-tip bad'; $('#docTip').textContent = bad; return; }
+  if (!Object.keys(patch).length) return;
+
+  $('#docSave').disabled = true;
+  try {
+    await api(`/api/codes/${docId}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    toast(`已保存 ${Object.keys(patch).length} 个字段`);
+    await showDoc(docId);          // 重新拉一遍，拿到新的 updated_at / version
+    loadCodes(codeOffset);         // 列表里的长度、标签、启停状态跟着刷
+  } catch (e) {
+    toast(`保存失败：${e.message}`);
+  } finally {
+    syncDocDirty();
+  }
+}
+
+function closeDoc(){ $('#mDoc').classList.remove('on'); }
+
+/* ── 数据行的 ES 原文：sf_lists / sf_details 里那条文档长什么样（只读） ── */
+let rowRaw = '';
+
+/** code_id → 配置名（列表里已经拉过一遍，直接查，不再多打一次接口） */
+function codeNameOf(id) {
+  const hit = (typeof codes !== 'undefined' ? codes : []).find((c) => c.id === id);
+  return hit ? hit.name : '#' + String(id || '').slice(0, 8);
+}
+
+async function showRowDoc(id) {
+  try {
+    const d = await api(`/api/data/${id}/doc`);
+    const src = d.source || {};
+
+    // 一条 url 一条文档：列表和详情各占一个 payload，字段都在各自的 fields 里
+    const listPayload = src.payload_list || {};
+    const detailPayload = src.payload_detail || {};
+    const listFields = (listPayload.fields && typeof listPayload.fields === 'object') ? listPayload.fields : {};
+    const detailFields = (detailPayload.fields && typeof detailPayload.fields === 'object') ? detailPayload.fields : {};
+    const title = detailFields.title || listFields.title || '';
+    const url = listFields.url || detailFields.url || '';
+
+    const base = [['标题', title], ['URL', url],
+                  ['所属配置', codeNameOf(src.code_id)],
+                  ['入库时间', src.created_at]];
+    base.push(['详情处理', src.is_detail_handled ? '已处理' : '未处理']);
+    if (src.detail_status) base.push(['处理结果码', src.detail_status]);
+    if (src.detail_at) base.push(['详情处理时间', src.detail_at]);
+    if (src.updated_at && src.updated_at !== src.created_at) base.push(['更新时间', src.updated_at]);
+
+    const section = (name, fields) => {
+      const entries = Object.entries(fields);
+      return `<div class="d-sec">${name}${entries.length ? `<span class="d-count">${entries.length}</span>` : ''}</div>`
+        + (entries.length
+          ? `<dl class="d-dl">${entries.map(([k, v]) => dlRow(k, v)).join('')}</dl>`
+          : '<div class="m-hint">没有这段数据</div>');
+    };
+
+    $('#rowTitle').textContent = String(title || '记录').slice(0, 60);
+    setIdChip('#rowIdChip', d.id);
+    $('#rowFriendly').innerHTML = `
+      <div class="d-sec">基本信息</div>
+      <dl class="d-dl">${base.map(([k, v]) => dlRow(k, v)).join('')}</dl>
+      ${section('列表字段', listFields)}
+      ${section('详情字段', detailFields)}`;
+
+    mountHtmlBlocks($('#rowFriendly'));     // 正文那种 HTML 字段要单独挂 iframe
+
+    rowRaw = JSON.stringify({ _index: d.index, _id: d.id, _version: d.version,
+                              _source: src }, null, 2);
+    $('#rowIndex').textContent = d.index;
+    $('#rowBody').textContent = rowRaw;      // textContent：内容里有 HTML 也不会被解析
+    $('#rowRawBox').open = false;            // 默认折起来，要看再展开
+    $('#mRow').classList.add('on');
+  } catch (e) {
+    toast(`读取失败：${e.message}`);
+  }
+}
+function closeRowDoc(){ $('#mRow').classList.remove('on'); }
+async function copyRowDoc(){
+  const done = await copyToClipboard(rowRaw);
+  toast(done ? '已复制' : '复制失败，请手动选中');
+}
+async function copyDoc(){
+  const done = await copyToClipboard(docRaw);
+  toast(done ? '已复制' : '复制失败，请手动选中');
+}
+
+
+/* ── 可视化新建：下拉选列表 / 详情 ── */
+function closeNewMenu() {
+  const menu = $('#newMenu');
+  if (menu.hidden) return;
+  menu.hidden = true;
+  $('#btnNewVisual').setAttribute('aria-expanded', 'false');
+}
+$('#btnNewVisual').addEventListener('click', (e) => {
+  e.stopPropagation();
+  closeDocMenu();
+  const menu = $('#newMenu');
+  const open = menu.hidden;
+  menu.hidden = !open;
+  $('#btnNewVisual').setAttribute('aria-expanded', String(open));
+  if (open) $('#newMenu a').focus();
+});
+// 点菜单项（新窗口开走）或点别处都收起
+$('#newMenu').addEventListener('click', closeNewMenu);
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.newmenu-wrap')) closeNewMenu();
+});
+
+/* ── 项目文档：下拉选 使用说明 / 技术细节 ── */
+function closeDocMenu() {
+  const menu = $('#docMenu');
+  if (menu.hidden) return;
+  menu.hidden = true;
+  $('#btnDocMenu').setAttribute('aria-expanded', 'false');
+}
+$('#btnDocMenu').addEventListener('click', (e) => {
+  e.stopPropagation();
+  closeNewMenu();
+  const menu = $('#docMenu');
+  const open = menu.hidden;
+  menu.hidden = !open;
+  $('#btnDocMenu').setAttribute('aria-expanded', String(open));
+  if (open) $('#docMenu a').focus();
+});
+$('#docMenu').addEventListener('click', closeDocMenu);
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#docMenu') && !e.target.closest('#btnDocMenu')) closeDocMenu();
+});
+
+/* ── 配置行「运行」下拉：列表 / 详情两个 editor ── */
+function closeRunMenu() { $('#runMenu').classList.remove('on'); }
+function toggleRunMenu(ev, id, btn) {
+  ev.stopPropagation();
+  const m = $('#runMenu');
+  if (m.classList.contains('on') && m.dataset.codeId === id) { closeRunMenu(); return; }
+  const enc = encodeURIComponent(id);
+  $('#runMenuList').href = '/editor?type=list&id=' + enc;
+  $('#runMenuDetail').href = '/editor?type=detail&code_id=' + enc;
+  m.dataset.codeId = id;
+  m.classList.add('on');
+  // 先显示再量尺寸；贴按钮下方，靠右溢出时往左收，底部放不下就翻到上方
+  const r = btn.getBoundingClientRect();
+  const w = m.offsetWidth, h = m.offsetHeight;
+  let left = r.left, top = r.bottom + 6;
+  if (left + w > window.innerWidth - 8) left = window.innerWidth - w - 8;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+  m.style.left = Math.max(8, left) + 'px';
+  m.style.top = Math.max(8, top) + 'px';
+}
+$('#runMenu').addEventListener('click', closeRunMenu);
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#runMenu') && !e.target.closest('.run-btn')) closeRunMenu();
+});
+window.addEventListener('scroll', closeRunMenu, true);
+window.addEventListener('resize', closeRunMenu);
+
+$('#tabSeg').addEventListener('click', e => {
+  const b = e.target.closest('.seg-item');
+  if (b) switchTab(b.dataset.v);
+});
+// 点遮罩关闭：跳过删除确认框（要手打「确认删除」，误关一次就得重来）
+$$('.modal').forEach(m => {
+  // mDel：要手打「确认删除」，误关一次就得重来
+  // mDoc：表格里能改东西，点一下遮罩就关会丢改动 —— 只能点「关闭」按钮（也不响应 Esc）
+  if (m.id === 'mDel' || m.id === 'mDoc') return;
+  // mConfirm 有自己的 resolve，走 closeConfirm(false)，不然 await 永不返回
+  if (m.id === 'mConfirm') return;
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('on'); });
+});
+
+document.addEventListener('change', e => {
+  const box = e.target.closest('.exp-pick');
+  if (!box) return;
+  if (box.checked) expPicked.add(box.value); else expPicked.delete(box.value);
+  renderExportList();
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeNewMenu(); closeRowDoc(); closeConfirm(false); }
+});
+
+(async function init(){
+  const now = new Date();
+  const today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0')
+    + '-' + String(now.getDate()).padStart(2, '0');
+  $('#trendBaseDate').max = today;
+  if (!$('#trendBaseDate').value) $('#trendBaseDate').value = today;
+  updateStat();                 // 默认在采集趋势页：先隐藏顶栏重复的统计/刷新
+  await loadMeta();
+  loadCodes(0);                 // 后台备好配置列表（配置表 + 数据页筛选下拉要用）
+  loadTrend();                  // 工作台默认展示采集趋势
+})();
+
+/* ES 恢复后，把当前这一页的数据重新拉一遍（挂的时候三个表都是空的） */
+window.addEventListener('es:restored', () => {
+  loadMeta();
+  if (curTab === 'trend') loadTrend();
+  else if (curTab === 'codes') loadCodes(codeOffset);
+  else loadData(dataOffset);
+});
+window.addEventListener('resize', resizeTrendCharts);
+</script>
+</body>
+</html>

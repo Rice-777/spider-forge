@@ -1,0 +1,65 @@
+/* ==========================================================================
+   ES 状态提示条 —— 四页共用（esstatus.js 自动创建，不用写 HTML）
+   右下角浮动，不占布局；ES 挂掉时红色常驻，恢复后转绿 2 秒自动消失。
+   ========================================================================== */
+
+.es-bar {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 9999;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: min(430px, calc(100vw - 32px));
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(244, 115, 111, .45);
+  background: rgba(38, 18, 20, .96);
+  color: #ffd9d6;
+  font-size: 12.5px;
+  line-height: 1.5;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity .18s, transform .18s;
+}
+.es-bar.on { opacity: 1; transform: none; pointer-events: auto; }
+
+.es-bar .es-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #f4736f; margin-top: 5px; flex: 0 0 auto;
+  box-shadow: 0 0 0 3px rgba(244, 115, 111, .18);
+}
+.es-bar .es-text { flex: 1 1 auto; min-width: 0; }
+.es-bar .es-text b { color: #fff; font-weight: 600; }
+.es-bar .es-text small {
+  display: block; margin-top: 3px;
+  color: #e0a6a2; font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.es-bar button {
+  flex: 0 0 auto;
+  height: 24px; padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, .18);
+  background: rgba(255, 255, 255, .08);
+  color: #ffe9e7;
+  font-family: inherit; font-size: 11.5px;
+  cursor: pointer; transition: .14s;
+}
+.es-bar button:hover { background: rgba(255, 255, 255, .16); }
+.es-bar button:disabled { opacity: .5; cursor: default; }
+
+/* ES 恢复了 */
+.es-bar.ok {
+  border-color: rgba(55, 214, 192, .5);
+  background: rgba(12, 36, 33, .96);
+  color: #b8f5ea;
+}
+.es-bar.ok .es-dot {
+  background: #37d6c0;
+  box-shadow: 0 0 0 3px rgba(55, 214, 192, .18);
+}

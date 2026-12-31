@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+*.py~
+.pytest_cache/
+.venv/
+.env
+jobs/auth_sessions.json
+*.log
+.DS_Store

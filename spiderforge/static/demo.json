@@ -1,0 +1,33 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "page": 1,
+    "items": [
+      {
+        "id": 1024,
+        "title": "国产大模型推理成本一年下降八成",
+        "author": "林知远",
+        "url": "https://news.example.com/story/1024",
+        "tags": ["人工智能", "算力"],
+        "published_at": "2026-11-03T08:20:00+08:00"
+      },
+      {
+        "id": 1023,
+        "title": "边缘计算盒子进入千元时代",
+        "author": "周未明",
+        "url": "https://news.example.com/story/1023",
+        "tags": ["硬件"],
+        "published_at": "2026-11-02T19:05:00+08:00"
+      },
+      {
+        "id": 1022,
+        "title": "开源爬虫框架迎来异步重构",
+        "author": "陈可",
+        "url": "https://news.example.com/story/1022",
+        "tags": ["开源", "效率"],
+        "published_at": "2026-11-02T14:40:00+08:00"
+      }
+    ]
+  }
+}

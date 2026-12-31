@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpiderForge · 详情页配置</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext y='19' font-size='18'%3E%F0%9F%93%84%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/styles.css">
+<link rel="stylesheet" href="/static/clearable.css">
+<link rel="stylesheet" href="/static/esstatus.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ============================ 顶栏 ============================ -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/>
+          <path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>详情页 <span class="kind-chip">Detail</span></h1>
+        <p>一个地址一条记录 · 字段用整页 XPath</p>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <a class="btn ghost" href="/" title="返回工作台">工作台</a>
+      <a class="btn ghost" href="/list" title="回到列表页配置">列表页</a>
+      <div class="pill" id="enginePill">
+        <span class="dot"></span><span id="engineLabel">requests · 同步</span>
+      </div>
+      <button class="btn ghost" id="btnPanel">代码窗口</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+
+    <!-- ============================ 左：配置 ============================ -->
+    <aside class="side" id="side">
+
+      <!-- 1 目标请求 -->
+      <section class="group">
+        <div class="group-head">
+          <span class="idx">1</span>
+          <h2>目标请求</h2>
+          <span class="hint">拿一条详情页当样本</span>
+        </div>
+
+        <label class="field">
+          <span class="field-label">详情页地址</span>
+          <input id="url" class="input mono" spellcheck="false" placeholder="https://site.com/news/12345.html" value="/demo">
+        </label>
+
+        <div class="row-between">
+          <label class="field" style="flex:0 0 116px">
+            <span class="field-label">方法</span>
+            <select id="method" class="input">
+              <option>GET</option><option>POST</option><option>PUT</option>
+              <option>PATCH</option><option>DELETE</option><option>HEAD</option>
+            </select>
+          </label>
+          <p class="req-hint" style="margin:0;flex:1 1 auto" id="urlHint">生成的脚本默认抓这一条，也可以在命令行再传更多地址</p>
+        </div>
+      </section>
+
+      <!-- 2 请求配置 -->
+      <section class="group" id="reqGroup">
+        <div class="group-head">
+          <span class="idx">2</span>
+          <h2>请求配置</h2>
+          <span class="hint">JSON 对象</span>
+        </div>
+
+        <div class="tri" id="reqGrid">
+          <div class="tri-col">
+            <div class="tri-head start">
+              <label for="headersJson">headers</label>
+              <label class="tri-json" title="勾选 → 内核每次随机一个浏览器 UA（需要 fake-useragent）">
+                <input type="checkbox" id="fakeUa">随机UA
+              </label>
+            </div>
+            <textarea id="headersJson" class="input mono tri-area" spellcheck="false" placeholder='{"Referer": "https://site.com/"}'></textarea>
+            <span class="tri-tip" id="headersTip">—</span>
+          </div>
+          <div class="tri-col">
+            <label class="tri-head" for="paramsJson">params</label>
+            <textarea id="paramsJson" class="input mono tri-area" spellcheck="false" placeholder='{"id": "1"}'></textarea>
+            <span class="tri-tip" id="paramsTip">—</span>
+          </div>
+          <div class="tri-col" id="dataCol">
+            <div class="tri-head">
+              <label for="dataJson">data</label>
+              <label class="tri-json" title="勾选 → json=data；不勾 → data=data（表单）">
+                <input type="checkbox" id="dataAsJson" checked>json=
+              </label>
+            </div>
+            <textarea id="dataJson" class="input mono tri-area" spellcheck="false" placeholder='{"id": "1"}'></textarea>
+            <span class="tri-tip" id="dataTip">—</span>
+          </div>
+        </div>
+
+        <p class="req-hint">详情页一般不用请求体；headers 留空会自动带默认 UA</p>
+      </section>
+
+      <!-- 3 采集引擎 -->
+      <section class="group">
+        <div class="group-head">
+          <span class="idx">3</span>
+          <h2>采集引擎</h2>
+          <span class="hint">选择请求库</span>
+        </div>
+
+        <div class="cards" id="libCards">
+          <button class="card active" data-lib="requests">
+            <span class="card-top"><b>requests</b><em class="badge">经典</em></span>
+            <span class="card-desc">生态最全、文档最多，适合绝大多数普通站点。</span>
+          </button>
+          <button class="card" data-lib="curl_cffi">
+            <span class="card-top"><b>curl_cffi</b><em class="badge accent">抗指纹</em></span>
+            <span class="card-desc">模拟浏览器 TLS / JA3 指纹，绕过常见风控。</span>
+          </button>
+          <button class="card" data-lib="httpx">
+            <span class="card-top"><b>httpx</b><em class="badge">HTTP/2</em></span>
+            <span class="card-desc">同步异步同一套 API，支持 HTTP/2 与连接池。</span>
+          </button>
+          <button class="card" data-lib="pwr_render">
+            <span class="card-top"><b>pwr_render</b><em class="badge accent">浏览器渲染</em></span>
+            <span class="card-desc">调用远程 Playwright 渲染（browser_pwr_api），适合 JS 渲染 / 强风控页面。</span>
+          </button>
+        </div>
+
+        <div class="row-between">
+          <div class="seg seg-sm" id="asyncSeg">
+            <button class="seg-item active" data-async="0">同步</button>
+            <button class="seg-item" data-async="1">异步</button>
+          </div>
+          <label class="field inline" id="renderModeWrap" hidden>
+            <span class="field-label">渲染模式</span>
+            <select id="renderMode" class="input">
+              <option value="0">0 · pure</option>
+              <option value="1">1 · stealth</option>
+              <option value="2">2 · customize</option>
+              <option value="3">3 · undetected</option>
+            </select>
+          </label>
+          <label class="field inline" id="impersonateWrap" hidden>
+            <span class="field-label">指纹</span>
+            <select id="impersonate" class="input">
+              <option value="chrome">chrome</option>
+              <option value="chrome124">chrome124</option>
+              <option value="safari17_0">safari17_0</option>
+              <option value="edge101">edge101</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <!-- 4 解析字段 -->
+      <section class="group" id="fieldsGroup">
+        <div class="group-head">
+          <span class="idx">4</span>
+          <h2>解析字段</h2>
+          <span class="hint" id="fieldHint">在右侧页面点选元素</span>
+        </div>
+
+        <div class="lock-bar" id="parseLock">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+          <span>先在右侧「加载页面」拿到响应，这里才会解锁</span>
+        </div>
+
+        <div id="fieldEditor" hidden>
+          <div class="field-list" id="fieldList"></div>
+          <div class="row-between" style="margin-top:8px">
+            <button class="chip" id="btnAddField">+ 添加字段</button>
+            <span class="hint" id="pickHint">点页面元素填入选中的字段</span>
+          </div>
+        </div>
+      </section>
+
+    </aside>
+
+    <!-- ============================ 右：点选舞台 ============================ -->
+    <main class="stage">
+      <div class="stage-bar">
+        <div class="tabs" id="stageTabs">
+          <button class="tab active" data-view="pick">页面点选</button>
+          <button class="tab" data-view="source">HTML 源码</button>
+        </div>
+
+        <div class="stage-bar-right">
+          <span class="status" id="stageStatus">尚未加载页面</span>
+          <button class="btn tiny" id="btnLoad">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>
+            加载页面
+          </button>
+        </div>
+      </div>
+
+      <div class="stage-body">
+        <div class="view active" data-view="pick">
+          <div class="frame-scroll" id="frameScroll">
+            <iframe id="frame" sandbox="allow-scripts" title="详情页点选预览"></iframe>
+          </div>
+          <div class="hscroll" id="hscroll" hidden>
+            <div class="hscroll-thumb" id="hscrollThumb"></div>
+          </div>
+          <div class="stage-empty" id="stageEmpty">
+            <div class="empty-art">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v5h5"/>
+              </svg>
+            </div>
+            <p class="empty-title">点「加载页面」开始点选</p>
+            <p class="empty-sub">加载后鼠标悬停高亮元素，单击即可生成整页 XPath。</p>
+            <div class="empty-actions">
+              <button class="btn primary sm" id="btnDemoInline">载入内置示例页</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="view" data-view="source">
+          <pre class="source"><code id="sourceOut"></code></pre>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ============================ 悬浮代码窗口 ============================ -->
+  <section class="code-panel" id="codePanel">
+    <header class="cp-head" id="cpHead">
+      <span class="cp-grip"></span>
+      <span class="cp-title" id="cpTitle">detail.py</span>
+      <span class="cp-meta" id="cpMeta">生成中…</span>
+      <div class="cp-actions">
+        <button class="icon-btn" id="btnCopy" title="复制代码">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>
+        </button>
+        <button class="icon-btn" id="btnDownload" title="下载 .py">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>
+        </button>
+        <button class="icon-btn" id="btnCollapse" title="折叠">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 12h12"/></svg>
+        </button>
+      </div>
+    </header>
+    <div class="cp-body">
+      <pre class="code"><code id="codeOut"></code></pre>
+    </div>
+    <footer class="cp-foot">
+      <div class="cp-chips" id="cpChips"></div>
+      <label class="cp-opt" title="显示完整配置：把 timeout / retries / delay 这些默认值也写进 CONFIG，方便拷走后手改">
+        <input type="checkbox" id="cfgFull">
+        完整配置
+      </label>
+      <label class="cp-opt" title="保留注释：给每行配置加中文说明，方便阅读；不勾选时生成的代码里没有注释，最精简">
+        <input type="checkbox" id="cfgComments">
+        保留注释
+      </label>
+      <button class="cp-run" id="btnRunTest" title="在新窗口打开执行测试页">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16l13-8z"/></svg>
+        运行测试
+      </button>
+    </footer>
+    <div class="cp-resize" id="cpResize" title="拖动调整大小"></div>
+  </section>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/static/auth.js"></script>
+<script src="/static/clearable.js"></script>
+<script src="/static/esstatus.js"></script>
+<script src="/static/highlight.js"></script>
+<script src="/static/picker.js"></script>
+<script src="/static/hscroll.js"></script>
+<script src="/static/detail.js"></script>
+</body>
+</html>

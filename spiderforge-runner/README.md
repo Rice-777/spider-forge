@@ -22,6 +22,7 @@ SpiderForge 的定时批量执行端：一个守护进程按切片（slice）拉
 从 **spiderforge 仓库根目录** 执行（compose 的 build context 是仓库根，这样才能带上 `spiderforge/` 共用代码）：
 
 ```bash
+cp spiderforge-runner/.env.example spiderforge-runner/.env   # 必填 PLATFORM_ES_KEY，并按需改 PLATFORM_ES_URL
 docker compose -f spiderforge-runner/docker-compose.yml up -d --build
 docker ps --filter name=spiderforge-runner
 ```
@@ -35,10 +36,12 @@ python check_task_online.py 10|0,9 5|0,4
 
 ## 环境变量
 
-复制 `.env.example` 为 `.env` 按需填写（全部可空）：
+复制 `.env.example` 为 `.env` 填写（`spiderforge-runner/.env`）：
 
 | 变量 | 说明 |
 |---|---|
+| `PLATFORM_ES_URL` | ES 地址（和 spiderforge 同集群；容器里默认 `https://host.docker.internal:9200`） |
+| `PLATFORM_ES_KEY` | **必填**，ES 的 ApiKey（和 spiderforge 的 `PLATFORM_ES_KEY` 相同） |
 | `SF_SPIDER_API_URL` | 反爬辅助服务地址（默认 `http://127.0.0.1:7777`） |
 | `SF_PWR_API_URL` | 渲染服务地址（默认 `http://127.0.0.1:3333`） |
 | `SF_QYWX_CORPID` / `SF_QYWX_CORPSECRET` / `SF_QYWX_AGENTID` | 企业微信通知（不配置则只写日志） |

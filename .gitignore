@@ -4,6 +4,6 @@ __pycache__/
 .pytest_cache/
 .venv/
 .env
-jobs/auth_sessions.json
+**/jobs/
 *.log
 .DS_Store

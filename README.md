@@ -170,6 +170,7 @@ docker compose up -d --build
 
 # ② 批量运行器（回到仓库根目录执行）
 cd ..
+cp spiderforge-runner/.env.example spiderforge-runner/.env  # 必填 PLATFORM_ES_KEY
 docker compose -f spiderforge-runner/docker-compose.yml up -d --build
 ```
 

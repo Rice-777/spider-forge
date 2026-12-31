@@ -11,8 +11,13 @@ services:
     container_name: spiderforge-runner
     restart: unless-stopped
     init: true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       TZ: Asia/Shanghai
+      # ES 连接（必填，与 spiderforge 同集群）：容器里 127.0.0.1 是容器自己
+      PLATFORM_ES_URL: "${PLATFORM_ES_URL:-https://host.docker.internal:9200}"
+      PLATFORM_ES_KEY: "${PLATFORM_ES_KEY:?请先在 spiderforge-runner/.env 里设置 PLATFORM_ES_KEY}"
       SF_PWR_API_URL: "${SF_PWR_API_URL:-}"
       SF_SPIDER_API_URL: "${SF_SPIDER_API_URL:-}"
       SF_QYWX_CORPID: "${SF_QYWX_CORPID:-}"

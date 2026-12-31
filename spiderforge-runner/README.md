@@ -27,6 +27,8 @@ docker compose -f spiderforge-runner/docker-compose.yml up -d --build
 docker ps --filter name=spiderforge-runner
 ```
 
+> 用的基础镜像和 spiderforge 服务本体是同一个（`spider_forge:v1.0`）；若拉取失败，按 [spiderforge README](../README.md)「4.3 部署」里「拉不到基础镜像？」的说明自建同名镜像即可。
+
 本地直接跑（需先装好 `spiderforge/requirements.txt` 依赖并配好 `.env`，在 `spiderforge-runner/` 目录下）：
 
 ```bash

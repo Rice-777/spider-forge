@@ -2,7 +2,7 @@
 
 SpiderForge 的定时批量执行端：一个守护进程按切片（slice）拉起列表 / 详情任务进程，把 `enabled=true` 的采集配置持续跑起来。
 
-- 位于 [spiderforge](https://github.com/Rice-777/spiderforge) 仓库的 `spiderforge-runner/` 目录，与 `spiderforge/`（服务本体）同级；
+- 位于 [spider-forge](https://github.com/Rice-777/spider-forge) 仓库的 `spiderforge-runner/` 目录，与 `spiderforge/`（服务本体）同级；
 - 复用 `spiderforge/` 的代码（`utils.py` 把 `../spiderforge` 加入 `sys.path`），两者同仓库同版本；
 - 容器名 `spiderforge-runner`，镜像由同仓库根目录的 build context 构建。
 

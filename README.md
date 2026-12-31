@@ -10,9 +10,9 @@ SpiderForge 把「写采集脚本」变成在浏览器里点几下：打开目�
 
 | 项目 | 说明 |
 |---|---|
-| **spiderforge**（本仓库） | 采集平台本体（`spiderforge/`）+ 批量运行器（`spiderforge-runner/`） |
-| [browser_pwr_api](https://github.com/Rice-777/browser_pwr_api) | Playwright 渲染 / 代理请求服务（可选，端口 3333） |
-| [spider_utils_api_v3.0](https://github.com/Rice-777/spider_utils_api_v3.0) | 反爬辅助接口：执行 JS / 加解密 / 验证码 / 滑块（可选，端口 7777） |
+| **spider-forge**（本仓库） | 采集平台本体（`spiderforge/`）+ 批量运行器（`spiderforge-runner/`） |
+| [browser-pwr](https://github.com/Rice-777/browser-pwr) | Playwright 渲染 / 代理请求服务（可选，端口 3333） |
+| [spider-utils](https://github.com/Rice-777/spider-utils) | 反爬辅助接口：执行 JS / 加解密 / 验证码 / 滑块（可选，端口 7777） |
 | [fuguang](https://github.com/Rice-777/fuguang) | 落地示例：[浮光](https://fg.rice-77733.top/) —— 用 SpiderForge 采集并整理内容的公开站点（抖音视频 / 公众号图文），也是本项目的第一个真实用户 |
 
 **核心特点**
@@ -177,7 +177,7 @@ docker compose -f spiderforge-runner/docker-compose.yml up -d --build
 - 切片分配：`spiderforge-runner/slice_dispensing.py` 生成每台服务器的 `list` / `detail` 切片配置，填进重启脚本即可；多台服务器一起扩容只需往服务器列表里加 IP。
 - 容器部署三条固定要求：`jobs/` 必须持久化挂卷（否则每次重启所有人掉登录）、只跑单副本、时区设为 `Asia/Shanghai`。
 - 更多环境变量说明见 `.env.example` 注释。
-- 配套项目（可选）：[browser_pwr_api](https://github.com/Rice-777/browser_pwr_api)（Playwright 渲染 / 代理请求）、[spider_utils_api_v3.0](https://github.com/Rice-777/spider_utils_api_v3.0)（执行 JS / 加解密 / 验证码）；落地示例：[fuguang](https://github.com/Rice-777/fuguang)（[浮光](https://fg.rice-77733.top/)）。
+- 配套项目（可选）：[browser-pwr](https://github.com/Rice-777/browser-pwr)（Playwright 渲染 / 代理请求）、[spider-utils](https://github.com/Rice-777/spider-utils)（执行 JS / 加解密 / 验证码）；落地示例：[fuguang](https://github.com/Rice-777/fuguang)（[浮光](https://fg.rice-77733.top/)）。
 
 ---
 

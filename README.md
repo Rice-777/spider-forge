@@ -6,7 +6,7 @@
 
 **浮光** 是用 SpiderForge 搭出来的公开站点：自动更新、按类别整理好的视频 / 图文内容，点开就能逛 —— 免费、无广告、不用登录。
 
-- 在线体验：`aHR0cHM6Ly9mZy5yaWNlLTc3NzMzLnRvcC8=`（Base64）
+- 在线体验：`aHR0cHM6Ly9mZy5yaWNlLTc3NzMzLnRvcC8=`
 - 项目源码：[fuguang](https://github.com/Rice-777/fuguang)
 
 ---

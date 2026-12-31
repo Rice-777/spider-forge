@@ -4,9 +4,9 @@
 
 ## 🌤 落地产品：浮光
 
-**[浮光](https://fg.rice-77733.top/)** 是用 SpiderForge 搭出来的公开站点：自动更新、按类别整理好的视频 / 图文内容，点开就能逛 —— 免费、无广告、不用登录。
+**浮光** 是用 SpiderForge 搭出来的公开站点：自动更新、按类别整理好的视频 / 图文内容，点开就能逛 —— 免费、无广告、不用登录。
 
-- 在线体验：<https://fg.rice-77733.top/>
+- 在线体验：`aHR0cHM6Ly9mZy5yaWNlLTc3NzMzLnRvcC8=`（Base64）
 - 项目源码：[fuguang](https://github.com/Rice-777/fuguang)
 
 ---
@@ -22,7 +22,7 @@ SpiderForge 把「写采集脚本」变成在浏览器里点几下：打开要�
 | **spider-forge**（本仓库） | 采集平台本体（`spiderforge/`）+ 批量运行器（`spiderforge-runner/`） |
 | [browser-pwr](https://github.com/Rice-777/browser-pwr) | Playwright 渲染 / 代理请求服务（可选，端口 3333） |
 | [spider-utils](https://github.com/Rice-777/spider-utils) | 配套辅助接口：执行 JS / 加解密 / 验证码 / 滑块（可选，端口 7777） |
-| [fuguang](https://github.com/Rice-777/fuguang) | 落地示例：[浮光](https://fg.rice-77733.top/) —— 本项目的第一个真实用户 |
+| [fuguang](https://github.com/Rice-777/fuguang) | 落地示例：浮光 —— 本项目的第一个真实用户 |
 
 **核心特点**
 
@@ -187,7 +187,7 @@ docker compose -f spiderforge-runner/docker-compose.yml up -d --build
 - 切片分配：`spiderforge-runner/slice_dispensing.py` 生成每台服务器的 `list` / `detail` 切片配置，填进重启脚本即可；多台服务器一起扩容只需往服务器列表里加 IP。
 - 容器部署三条固定要求：`jobs/` 必须持久化挂卷（否则每次重启所有人掉登录）、只跑单副本、时区设为 `Asia/Shanghai`。
 - 更多环境变量说明见 `.env.example` 注释。
-- 配套项目（可选）：[browser-pwr](https://github.com/Rice-777/browser-pwr)（Playwright 渲染 / 代理请求）、[spider-utils](https://github.com/Rice-777/spider-utils)（执行 JS / 加解密 / 验证码）；落地示例：[fuguang](https://github.com/Rice-777/fuguang)（[浮光](https://fg.rice-77733.top/)）。
+- 配套项目（可选）：[browser-pwr](https://github.com/Rice-777/browser-pwr)（Playwright 渲染 / 代理请求）、[spider-utils](https://github.com/Rice-777/spider-utils)（执行 JS / 加解密 / 验证码）；落地示例：[fuguang](https://github.com/Rice-777/fuguang)（浮光）。
 
 > **拉不到基础镜像？** compose 里的三个基础镜像（`spider_forge:v1.0`、`browser_pwr_api:v3.0`、`spider_base:v5.5`）都只是「Python + 依赖」的环境镜像，不含项目代码。如果 `docker compose up -d --build` 提示 `pull access denied` / 超时，可以自己做一个同名镜像，compose 会自动用本地的。以 `spider_forge:v1.0` 为例（在 `spiderforge/` 目录下执行，目录里要有 `requirements.txt`）：
 >

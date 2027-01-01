@@ -32,7 +32,7 @@ from store.store_utils import (COLLECT_INTERVAL_DEFAULT, COLLECT_INTERVAL_MAX,
                                get_client, now_ms)
 
 
-enabled = False
+enabled = True
 time_out = 7777
 
 
@@ -184,7 +184,7 @@ def get_list_run_time_hook(_save_hook_enabled=False):
                 'type': 'stmt',
                 'var': 'CONFIG',
                 'where': 'after',
-                'code': 'CONFIG["delay"]=17',
+                'code': 'CONFIG["delay"]=1.7',
             },
             {
                 'type': 'stmt',

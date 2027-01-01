@@ -1546,16 +1546,53 @@ const isUrlText = (s) => /^https?:\/\/\S+$/i.test(String(s || ''));
 
 /** 老办法（非安全上下文：http:// 内网 IP 访问时 navigator.clipboard 不存在） */
 function fallbackCopyText(s) {
-  const ta = document.createElement('textarea');
-  ta.value = s;
-  ta.setAttribute('readonly', '');
-  ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none';
-  document.body.appendChild(ta);
-  ta.focus(); ta.select(); ta.setSelectionRange(0, s.length);
+  // 方案 1：离屏 textarea（桌面 Chrome / Firefox 可靠）
+  let ta = null;
   let ok = false;
-  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-  ta.remove();
-  return ok;
+  try {
+    ta = document.createElement('textarea');
+    ta.value = s;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:-9999px;width:2em;height:2em;padding:0;border:0;font-size:16px;opacity:0';
+    document.body.appendChild(ta);
+    ta.focus({ preventScroll: true });
+    ta.select();
+    ta.setSelectionRange(0, s.length);   // iOS Safari 需要显式选区
+    ok = document.execCommand('copy');
+  } catch (e) { ok = false; }
+  if (ta) ta.remove();
+  if (ok) return true;
+  // 方案 2：contenteditable + Range（iOS Safari / 部分手机浏览器 textarea 方案会失败）
+  let div = null;
+  try {
+    div = document.createElement('div');
+    div.contentEditable = 'true';
+    div.textContent = s;
+    div.style.cssText = 'position:fixed;top:0;left:-9999px;white-space:pre-wrap;font-size:16px;';
+    document.body.appendChild(div);
+    const range = document.createRange();
+    range.selectNodeContents(div);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    ok = document.execCommand('copy');
+    sel.removeAllRanges();
+  } catch (e) { ok = false; }
+  if (div) div.remove();
+  return !!ok;
+}
+
+/** 兜底：复制失败时把对应 <pre> 里的 JSON 全选，方便手动 Ctrl+C / 长按复制 */
+function selectPreText(sel) {
+  const el = $(sel);
+  if (!el || !window.getSelection) return;
+  try {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const s = window.getSelection();
+    s.removeAllRanges();
+    s.addRange(range);
+  } catch (e) { /* ignore */ }
 }
 /** 复制文本：HTTPS / localhost 用 clipboard API，失败或 http 退回 textarea 老办法；返回是否真的成功 */
 async function copyToClipboard(t) {
@@ -1938,11 +1975,17 @@ async function showRowDoc(id) {
 function closeRowDoc(){ $('#mRow').classList.remove('on'); }
 async function copyRowDoc(){
   const done = await copyToClipboard(rowRaw);
-  toast(done ? '已复制' : '复制失败，请手动选中');
+  if (!done) {
+    const box = $('#rowRawBox');
+    if (box) box.open = true;
+    selectPreText('#rowBody');
+  }
+  toast(done ? '已复制' : '复制失败，已展开并选中内容，请按 Ctrl+C / 长按复制');
 }
 async function copyDoc(){
   const done = await copyToClipboard(docRaw);
-  toast(done ? '已复制' : '复制失败，请手动选中');
+  if (!done) selectPreText('#docBody');
+  toast(done ? '已复制' : '复制失败，已选中内容，请按 Ctrl+C / 长按复制');
 }
 
 
